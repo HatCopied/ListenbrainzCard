@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: hatcharts
+    runtime: docker
+    healthCheckPath: /
+    envVars:
+      - key: MB_CONTACT        # opcional: seu e-mail, o MusicBrainz pede um contato (mapa)
+        sync: false

@@ -1,0 +1,200 @@
+/* Hatcharts — versão celular (v196)
+   Só vale com <html class="hc-m"> (o <head> de LastfmCard.html liga sozinho em celular, ou pelo botão "Versão celular" da tela de saves).
+   No computador o modo celular aparece dentro de uma "moldura" de telefone (html.hc-m-sim), pra testar sem hospedar.
+   Tudo aqui é só layout: os botões, o card, o vídeo e o animado são os mesmos de sempre (mesmos scripts). */
+
+/* Os invólucros e os elementos do celular só existem de verdade no modo celular */
+.hc-fit, .hc-fit-in { display: contents; }
+.hc-m-handle, .hc-m-exit { display: none; }
+/* botão da tela de saves: no computador liga o modo celular; dentro do modo celular desliga. Em celular de verdade some. */
+.hc-m-toggle {
+  display: block; align-self: center; margin-top: 4px; border: 2px solid rgba(var(--color-fundo), .55); background: transparent; cursor: pointer;
+  padding: 10px 18px; border-radius: 14px; font: 800 13px/1 -apple-system, "Segoe UI", sans-serif; color: rgb(var(--color-fundo));
+}
+.hc-m-toggle:hover { background: rgba(var(--color-fundo), .12); }
+html.hc-m-auto .hc-m-toggle { display: none; }
+
+html.hc-m {
+  /* Altura útil da tela: sem a barra do navegador. 100vh seria a altura COM a barra recolhida (corta o rodapé);
+     100dvh acompanha a barra. O hc-mobile.js refina isso com o visualViewport (teclado, barras do iOS). */
+  --hc-h: 100vh;
+  --hc-top: 0px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --hc-sheet-h: 52vh;
+  --hc-nav-h: 60px;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+@supports (height: 100dvh) { html.hc-m { --hc-h: 100dvh; } }
+
+html.hc-m body {
+  zoom: 1;                       /* no PC o body tem zoom 75%; aqui não */
+  position: fixed; left: 0; right: 0; top: var(--hc-top);
+  width: 100%; height: var(--hc-h); min-height: 0;
+  padding: 0; margin: 0; display: block;
+  overflow: hidden; overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+html.hc-m input, html.hc-m textarea, html.hc-m select { -webkit-user-select: text; user-select: text; font-size: 16px; }  /* 16px: o iOS não dá zoom ao focar */
+html.hc-m button { touch-action: manipulation; }
+html.hc-m canvas, html.hc-m img { -webkit-touch-callout: none; }
+
+/* ---------- moldura de telefone (só no computador, pra testar) ---------- */
+html.hc-m-sim { --hc-h: min(calc(100vh - 28px), 880px); --sat: 0px; --sab: 0px; --sal: 0px; --sar: 0px; background: #0d0d10; }
+html.hc-m-sim body {
+  position: relative; top: 0; left: auto; right: auto;
+  width: 402px; max-width: calc(100vw - 16px); margin: 14px auto;
+  border-radius: 34px; box-shadow: 0 0 0 9px #000, 0 0 0 11px #2a2a30, 0 30px 80px rgba(0, 0, 0, .65);
+  transform: translateZ(0);      /* vira a "tela": elementos fixed (saves, voltar) ficam dentro da moldura */
+}
+html.hc-m-sim .hc-m-exit {
+  display: block; position: fixed; top: 12px; right: 12px; z-index: 2147483000; border: 0; cursor: pointer;
+  padding: 9px 14px; border-radius: 999px; font: 800 12px/1 -apple-system, "Segoe UI", sans-serif; letter-spacing: .3px;
+  background: #fff; color: #111; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+}
+
+/* ---------- layout principal: [topo + prévia] em cima, [painel] embaixo, [abas Card/Música/Animado] no fim ---------- */
+html.hc-m .page-wrapper {
+  display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start;
+  gap: 0; width: 100%; height: var(--hc-h); overflow: hidden;
+  padding: var(--sat) var(--sar) 0 var(--sal);
+}
+html.hc-m .card-column {
+  flex: 1 1 0; min-height: 0; width: 100%; max-width: none; gap: 0; order: 0;
+  align-items: stretch; justify-content: flex-start; position: relative;
+}
+
+/* topo: voltar | mês | gerar | baixar */
+html.hc-m .top-search-row {
+  flex: none; width: 100%; max-width: none; flex-direction: row; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 96px; border-radius: 0 0 20px 20px; box-shadow: 0 8px 22px rgba(0, 0, 0, .3);
+  position: relative; z-index: 3;
+}
+html.hc-m .top-search-box { flex: none; width: auto; min-width: 0; }
+html.hc-m #month-top-box { flex: 1 1 0; min-width: 0; }
+html.hc-m .top-search-box .search-panel-title { display: none; }
+html.hc-m .top-search-row .search-panel-row { gap: 6px; }
+html.hc-m .month-select-wrap { min-width: 0; }
+html.hc-m .month-select-wrap select, html.hc-m .top-search-row select { height: 40px; padding: 0 18px 0 8px; font-size: 13px; min-width: 0; text-overflow: ellipsis; }
+html.hc-m .search-panel-row--inline button, html.hc-m .top-actions .download-btn {
+  height: 40px; padding: 0 10px; font-size: 12.5px; border-radius: 10px; white-space: nowrap;
+}
+html.hc-m .top-actions { flex: none; }
+html.hc-m .lm-back-saves {
+  top: calc(var(--sat) + 9px); left: 10px; z-index: 150; height: 40px; padding: 0 12px; width: 78px; justify-content: center;
+  display: none; align-items: center; gap: 2px; font-size: 13px;
+}
+html.hc-m body.lm-state--revealed .lm-back-saves { display: flex; }
+
+/* prévia: o card encolhido pra caber (a escala é calculada em hc-mobile.js) */
+html.hc-m .hc-fit { display: block; flex: none; margin: auto; position: relative; width: var(--hc-fit-w, 420px); height: var(--hc-fit-h, 720px); }
+html.hc-m .hc-fit-in { display: block; position: absolute; left: 0; top: 0; width: 420px; transform-origin: 0 0; transform: scale(var(--hc-fit-s, 1)); }
+html.hc-m .hc-fit .card-container { width: 100%; max-width: none; flex-shrink: 0; }
+/* nos modos Música/Animado o card só sai da tela (o animado ainda mede ele): sem escala */
+html.hc-m .card-column.is-video .hc-fit { width: 0; height: 0; margin: 0; overflow: visible; }
+html.hc-m .card-column.is-video .hc-fit-in { transform: none; }
+
+/* palco do vídeo */
+html.hc-m .card-column.is-video .video-stage {
+  display: flex; flex: 1 1 0; min-height: 0; width: 100%; align-items: center; justify-content: center; padding: 8px 10px;
+}
+html.hc-m .video-stage .hcs-stage { width: auto; max-width: 100%; height: 100%; align-items: center; justify-content: center; gap: 8px; }
+html.hc-m .video-stage .hcs-prev-embed { flex: none; width: auto; height: auto; border-radius: 20px; box-shadow: 0 12px 30px rgba(0, 0, 0, .4); }
+html.hc-m .video-stage .hcs-rail { flex: none; max-height: 100%; overflow-y: auto; scrollbar-width: none; padding: 2px 0; }
+html.hc-m .video-stage .hcs-rail::-webkit-scrollbar { display: none; }
+html.hc-m .video-stage .hcs-rb { width: 44px; padding: 8px 0 6px; }
+html.hc-m .video-stage .hcs-pop { left: 0; right: 0; margin: 0 auto; bottom: 8px; width: min(300px, calc(100% - 12px)); position: fixed; }
+html.hc-m .video-empty { margin: auto; max-width: 300px; }
+
+/* ---------- painel de baixo (folha) ---------- */
+html.hc-m .control-panel {
+  flex: none; order: 1; width: 100%; max-width: none; align-self: stretch;
+  height: var(--hc-sheet-h); min-height: 0; margin: 0;
+  padding: 0; gap: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 30px rgba(0, 0, 0, .38);
+  overflow: hidden; position: relative; z-index: 4;
+  transition: height .22s cubic-bezier(.2, .8, .2, 1);
+}
+html.hc-m.hc-m-drag .control-panel { transition: none; }
+html.hc-m .hc-m-handle {
+  display: flex; order: 0; flex: none; align-items: center; justify-content: center; height: 24px; cursor: grab;
+  touch-action: none; -webkit-user-select: none; user-select: none;
+}
+html.hc-m .hc-m-handle::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .26); }
+html.hc-m .control-panel .mode-pane { order: 1; flex: 1 1 0; min-height: 0; padding: 0 12px; gap: 0; }
+html.hc-m .control-panel .step-tabs { flex: none; overflow-x: auto; scrollbar-width: none; margin: 0; }
+html.hc-m .control-panel .step-tabs::-webkit-scrollbar { display: none; }
+html.hc-m .control-panel .step-tab { padding: 11px 6px 11px; font-size: 12px; }
+html.hc-m .control-panel .step-content-area { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html.hc-m .control-panel .step-pane { padding: 14px 2px 18px; }
+html.hc-m .step-pane .banner-photo-grid { height: auto; max-height: none; overflow: visible; }
+html.hc-m #video-side, html.hc-m #anim-side { padding: 0; }
+html.hc-m .hcs-tabs2, html.hc-m .hca-tabs { position: sticky; top: 0; z-index: 5; background: rgb(var(--color-fundo)); }
+html.hc-m .hcs-t2 { padding: 12px 4px 12px; }
+html.hc-m .hcs-pane { padding: 14px 2px 20px; }
+html.hc-m .hcs-list, html.hc-m .hcs-res { max-height: none; overflow: visible; }
+html.hc-m .hcs-li { padding: 9px 9px; }
+html.hc-m .hcs-opt { padding: 12px 6px; }
+html.hc-m .hcs-rail .hcs-rb { min-height: 44px; }
+html.hc-m .search-panel-status { order: 2; flex: none; min-height: 0; margin: 0; padding: 0 14px; font-size: 12px; }
+html.hc-m .search-panel-status:empty { display: none; padding: 0; }
+html.hc-m .search-panel-status:not(:empty) { padding: 6px 14px 8px; }
+
+/* abas Card | Música | Animado: barra de baixo, na altura do polegar, acima da barra de gestos do aparelho */
+html.hc-m .control-panel .mode-switch {
+  order: 3; flex: none; margin: 0; gap: 4px; border-radius: 0;
+  padding: 6px 10px calc(6px + var(--sab)); background: rgba(0, 0, 0, .3); border-top: 1px solid rgba(255, 255, 255, .07);
+}
+html.hc-m .mode-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 7px 4px 6px; border-radius: 14px; font-size: 10.5px; letter-spacing: .6px; background: transparent; color: rgba(255, 255, 255, .55);
+}
+html.hc-m .mode-btn::before { content: ""; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--ic) center/contain no-repeat; mask: var(--ic) center/contain no-repeat; }
+html.hc-m .mode-btn[data-mode="card"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18' rx='3'/%3E%3Cpath d='M9 15h6M9 18.5h3'/%3E%3Ccircle cx='12' cy='8.5' r='2'/%3E%3C/svg%3E"); }
+html.hc-m .mode-btn[data-mode="video"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V5l11-2v13'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E"); }
+html.hc-m .mode-btn[data-mode="anim"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='3'/%3E%3Cpath d='M10 9.4v5.2l4.4-2.6z'/%3E%3C/svg%3E"); }
+html.hc-m .mode-btn:hover:not(.is-active) { background: transparent; color: rgba(255, 255, 255, .55); }
+html.hc-m .mode-btn.is-active { background: rgba(255, 255, 255, .1); color: rgb(var(--color-destaque)); }
+
+/* controles com tamanho de dedo */
+html.hc-m input[type="range"] { height: 30px; }
+html.hc-m .step-pane .theme-swatch { width: 34px; height: 34px; }
+html.hc-m .size-edit-btn, html.hc-m .picker-nav-btn { min-width: 36px; min-height: 36px; }
+html.hc-m .size-control-row { min-height: 44px; }
+html.hc-m .banner-container { touch-action: none; }
+
+/* teclado aberto: a prévia some e o painel ocupa a tela, pra o campo não ficar escondido */
+html.hc-m.hc-m-kb .card-column { flex: 0 0 0; height: 0; overflow: hidden; }
+html.hc-m.hc-m-kb .control-panel { flex: 1 1 0; height: auto; border-radius: 0; }
+html.hc-m.hc-m-kb .hc-m-handle { display: none; }
+
+/* ---------- tela de saves e janelas ---------- */
+html.hc-m .lm-intro-overlay { overflow-y: auto; justify-content: safe center; padding: calc(var(--sat) + 16px) 16px calc(var(--sab) + 16px); }
+html.hc-m .lm-saves, html.hc-m .lm-intro-box { width: 100%; max-width: 460px; }
+html.hc-m .lm-slot { min-height: 76px; }
+html.hc-m .lm-slot-nick { font-size: 18px; }
+html.hc-m .lm-slot input { font-size: 16px; }
+html.hc-m .lm-trash { width: 44px; height: 44px; }
+html.hc-m .lm-slot-up { width: 42px; height: 42px; }
+html.hc-m .lm-backfill { left: calc(var(--sal) + 10px); bottom: calc(var(--sab) + 72px); }
+html.hc-m .hca-ov, html.hc-m .hcs-ov { padding: calc(var(--sat) + 8px) 8px calc(var(--sab) + 8px); }
+html.hc-m .hca-pbody { gap: 10px; }
+html.hc-m .hca-pside { flex: 1 1 100%; }
+html.hc-m .hca-pv { width: 110px; }
+
+/* ---------- celular deitado: prévia à esquerda, painel à direita ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.hc-m:not(.hc-m-sim) .page-wrapper { flex-direction: row; padding-bottom: 0; }
+  html.hc-m:not(.hc-m-sim) .card-column { flex: 1 1 0; height: 100%; }
+  html.hc-m:not(.hc-m-sim) .control-panel { flex: 0 0 52%; height: 100%; order: 1; border-radius: 22px 0 0 0; }
+  html.hc-m:not(.hc-m-sim) .hc-m-handle { display: none; }
+  html.hc-m:not(.hc-m-sim) .top-search-row { padding-left: 92px; }
+}
+@media (prefers-reduced-motion: reduce) { html.hc-m .control-panel { transition: none; } }
