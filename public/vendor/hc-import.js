@@ -17,46 +17,25 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { /* sem storage */ } }
 
-  /* ---------- armazenamento ---------- */
-  function load(user) { try { var r = lsGet(PFX + kp(user)); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
-  function store(user, s) { return lsSet(PFX + kp(user), JSON.stringify(s)); }
-  function has(user) { var s = load(user); return !!(s && s.months && Object.keys(s.months).length); }
-  function forget(user) { lsDel(PFX + kp(user)); lsDel(TOKEN_PFX + kp(user)); diskDel(user); }
-
-  /* ---------- cópia em disco (cache/stores/ no servidor) ----------
-     O navegador pode perder o localStorage (outra porta ou endereço, limpeza de dados, pouco espaço). Cada save vai também pro disco
-     e volta sozinho se sumir daqui. Sem servidor (ou se falhar), tudo segue só no navegador como antes. */
-  var diskTimers = {};
-  function diskPut(user, s) {
-    clearTimeout(diskTimers[user]);
-    diskTimers[user] = setTimeout(function () {
-      try { fetch("/store", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: user, data: s }) }).catch(function () {}); } catch (e) { /* ok */ }
-    }, 800);
-  }
-  function diskDel(user) {
-    clearTimeout(diskTimers[user]);
-    try { fetch("/store?user=" + encodeURIComponent(user), { method: "DELETE" }).catch(function () {}); } catch (e) { /* ok */ }
-  }
-  (async function boot() {
-    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) { /* ok */ }
+  /* ---------- armazenamento ----------
+     As escutas ficam na memória enquanto a página está aberta e, no navegador, só por 1 hora (pra um recarregar sem querer não perder nada).
+     Passou disso, some: ao abrir o save, tudo é puxado de novo do ListenBrainz (é rápido). */
+  var TTL = 60 * 60 * 1000, mem = {};
+  function load(user) {
+    var k = kp(user); if (mem[k]) return mem[k];
     try {
-      var r = await fetch("/store"); if (!r.ok) return;
-      var j = await r.json(), users = (j && j.users) || {}, restored = [];
-      Object.keys(users).forEach(function (n) {
-        var d = users[n], nick = (d && d.user) || n;
-        if (d && d.months && !has(nick) && store(nick, d)) restored.push(nick);
-      });
-      if (!restored.length) return;
-      var SK = "lastmonth-slots-v1", arr = [];
-      try { arr = JSON.parse(lsGet(SK)) || []; } catch (e) { arr = []; }
-      arr = [0, 1, 2, 3].map(function (i) { return arr[i] && arr[i].nick ? arr[i] : null; });
-      restored.forEach(function (nick) {
-        if (arr.some(function (x) { return x && x.nick.toLowerCase() === nick.toLowerCase(); })) return;
-        var i = arr.findIndex(function (x) { return !x; }); if (i >= 0) arr[i] = { nick: nick, total: 0, at: Date.now() };
-      });
-      lsSet(SK, JSON.stringify(arr));
-      if (!sessionStorage.getItem("hc-restored")) { sessionStorage.setItem("hc-restored", "1"); location.reload(); }
-    } catch (e) { /* sem servidor: segue só com o navegador */ }
+      var r = lsGet(PFX + k); if (!r) return null;
+      var s = JSON.parse(r);
+      if (!s || !s.updated || Date.now() - s.updated > TTL) { lsDel(PFX + k); return null; }
+      mem[k] = s; return s;
+    } catch (e) { return null; }
+  }
+  function store(user, s) { mem[kp(user)] = s; lsSet(PFX + kp(user), JSON.stringify(s)); return true; }   // sem espaço no navegador: segue só na memória
+  function has(user) { var s = load(user); return !!(s && s.months && Object.keys(s.months).length); }
+  function fresh(user) { var s = load(user); return !!(s && s.months && Object.keys(s.months).length && Date.now() - (s.updated || 0) < TTL); }   // salvo há menos de 1 hora
+  function forget(user) { delete mem[kp(user)]; lsDel(PFX + kp(user)); lsDel(TOKEN_PFX + kp(user)); }
+  (function purge() {   // limpa o que passou de 1 hora (inclusive saves guardados por versões antigas)
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(PFX) !== 0) return; try { var s = JSON.parse(localStorage.getItem(k)); if (!s || !s.updated || Date.now() - s.updated > TTL) localStorage.removeItem(k); } catch (e) { localStorage.removeItem(k); } }); } catch (e) { /* sem acesso */ }
   })();
 
   function monthList(n) {
@@ -96,7 +75,6 @@
     s.src = src; s.updated = Date.now(); s.user = user;
     Object.keys(months).forEach(function (k) { s.months[k] = months[k]; });
     var ok = store(user, s);
-    if (ok) diskPut(user, s);
     // o card relê só os meses que mudaram (antes apagava todos, e por isso os minutos "resetavam")
     if (ok && window.lmCard && window.lmCard.forgetUser) { try { window.lmCard.forgetUser(user, Object.keys(months)); } catch (e) { /* ok */ } }
     return ok;
@@ -210,7 +188,7 @@
     token = String(token || "").trim();
     var user = await lbValidate(token);
     if (!user) throw new Error("O ListenBrainz disse que esse token não vale. Copie de novo em listenbrainz.org/settings.");
-    var keys = has(user) ? needKeys(user) : monthList(NMONTHS).map(function (m) { return m.key; });
+    var keys = monthList(NMONTHS).map(function (m) { return m.key; });
     if (onProg) onProg("Token de " + user + " ok. Puxando as escutas…");
     var res = await lbPull(user, token, keys, function (n) { if (onProg) onProg("Puxando as escutas de " + user + "… " + fmtN(n)); });
     if (!res.listens && !has(user)) throw new Error("Não veio nenhuma escuta de " + user + " nos últimos 12 meses. O ListenBrainz só tem o que foi escroblado nele.");
@@ -225,7 +203,7 @@
     user = String(user || "").trim();
     if (user.length < 2) throw new Error("Escreva o nome de usuário do ListenBrainz.");
     var token = lsGet(TOKEN_PFX + kp(user)) || "";
-    var keys = has(user) ? needKeys(user) : monthList(NMONTHS).map(function (m) { return m.key; });
+    var keys = monthList(NMONTHS).map(function (m) { return m.key; });
     if (onProg) onProg("Puxando as escutas de " + user + "…");
     var res = await lbPull(user, token, keys, function (n) { if (onProg) onProg("Puxando as escutas de " + user + "… " + fmtN(n)); });
     if (!res.listens && !has(user)) throw new Error("Não veio nenhuma escuta de " + user + " nos últimos 12 meses. O ListenBrainz só tem o que foi escroblado nele.");
@@ -322,7 +300,7 @@
             user = name; userIn.value = name;
           }
           if (!user) throw new Error("Coloque o token ou o usuário do ListenBrainz.");
-          var keys = has(user) ? needKeys(user) : monthList(NMONTHS).map(function (m) { return m.key; });
+          var keys = monthList(NMONTHS).map(function (m) { return m.key; });
           msg(out, "Puxando as escutas de " + user + "…", false);
           var res = await lbPull(user, token, keys, function (n, p) { msg(out, "Puxando as escutas de " + user + "… " + fmtN(n) + " (página " + p + ")", false); });
           if (!res.listens) throw new Error("Não veio nenhuma escuta de " + user + " nos últimos 12 meses. O ListenBrainz só tem o que foi escroblado nele.");
@@ -386,7 +364,7 @@
       }
     } finally { warming = ""; }
   };
-  HCI.connectToken = connectToken; HCI.connectUser = connectUser; HCI.has = has; HCI.top = top; HCI.info = info; HCI.review = review; HCI.forget = forget;
+  HCI.connectToken = connectToken; HCI.connectUser = connectUser; HCI.has = has; HCI.fresh = fresh; HCI.top = top; HCI.info = info; HCI.review = review; HCI.forget = forget;
   HCI._t = { lbPull: lbPull, merge: merge, load: load, monthList: monthList };
   window.HCI = HCI;
 })();

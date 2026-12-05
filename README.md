@@ -15,7 +15,7 @@ Card mensal, vídeo e mapa musical a partir do seu histórico do ListenBrainz.
 
 Na tela de saves, clique em "+ Novo save", escreva seu nome de usuário do ListenBrainz e dê Enter. Não precisa de token nem de chave: as escutas públicas vêm direto da API. Os dados ficam só no navegador. O botão ↻ do save atualiza só os meses que faltam.
 
-Os minutos saem na hora: o app usa a duração que o ListenBrainz já manda em cada escuta e, nas faixas sem duração, a média das que têm (estimativa, sem esperar o MusicBrainz). Cada save também é copiado em `cache/stores/`; se o navegador perder os dados (outra porta, limpeza do site), o save volta sozinho na próxima abertura. Apagar o save na lixeira apaga a cópia também.
+Os minutos saem na hora: o app usa a duração que o ListenBrainz já manda em cada escuta e, nas faixas sem duração, a média das que têm (estimativa, sem esperar o MusicBrainz). O save guarda só o nome de usuário: ao clicar nele, as escutas dos últimos 13 meses são puxadas do ListenBrainz na hora. Elas ficam no navegador por 1 hora, só pra um recarregar sem querer não perder nada.
 
 O Deezer (capa, álbum e trecho de áudio) agora tenta de novo sozinho quando recusa ou demora, e as 3 músicas mais ouvidas de cada mês são buscadas de fundo logo que o save abre; trocar por outra música ainda pode levar um instante.
 
@@ -47,7 +47,7 @@ Abra http://localhost:3000/mapa. Cada país mostra a foto do artista que você m
 
 O `Dockerfile` instala as bibliotecas do Chromium e a fonte **Inter** (`fonts/`) no sistema: é isso que faz o card baixado sair com a mesma letra da tela. Se trocar ou apagar a pasta `fonts/`, o PNG do card muda de fonte.
 
-Os saves ficam no navegador do aparelho (e uma cópia em `cache/stores/` do servidor, que no plano grátis do Render some quando ele reinicia). O ListenBrainz é lido direto pelo navegador.
+Os saves (só o nome de usuário) ficam no navegador do aparelho; as escutas são lidas direto do ListenBrainz pelo navegador e ficam lá por 1 hora.
 
 ## Versão celular
 

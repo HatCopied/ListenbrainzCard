@@ -126,32 +126,6 @@ app.put('/state', express.json({ limit: '10mb' }), (req, res) => {
   } catch (e) { res.status(500).json({ error: 'Não consegui gravar o estado.' }); }
 });
 
-// Cópia em disco dos saves (o navegador manda; se ele perder o localStorage, os dados voltam daqui).
-const STORES_DIR = path.join(CACHE_DIR, 'stores');
-const storeFile = (u) => path.join(STORES_DIR, encodeURIComponent(String(u || '').trim().toLowerCase()).replace(/%/g, '_') + '.json');
-app.get('/store', (req, res) => {
-  const users = {};
-  try { fs.readdirSync(STORES_DIR).filter((f) => f.endsWith('.json')).forEach((f) => {
-    try { const d = JSON.parse(fs.readFileSync(path.join(STORES_DIR, f), 'utf8')); if (d && d.user) users[d.user] = d; } catch (e) { /* arquivo ruim: ignora */ }
-  }); } catch (e) { /* pasta ainda não existe */ }
-  res.json({ users });
-});
-app.put('/store', express.json({ limit: '60mb' }), (req, res) => {
-  try {
-    const b = req.body || {};
-    if (!b.user || !b.data || !b.data.months) return res.status(400).json({ error: 'Faltou user ou data.' });
-    fs.mkdirSync(STORES_DIR, { recursive: true });
-    const f = storeFile(b.user);
-    try { if (fs.existsSync(f)) fs.copyFileSync(f, f + '.bak'); } catch (e) { /* sem backup */ }
-    fs.writeFileSync(f, JSON.stringify(Object.assign({}, b.data, { user: String(b.user) })));
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Não consegui gravar o save.' }); }
-});
-app.delete('/store', (req, res) => {
-  try { const f = storeFile(req.query.user); [f, f + '.bak'].forEach((x) => { if (fs.existsSync(x)) fs.unlinkSync(x); }); } catch (e) { /* ok */ }
-  res.json({ ok: true });
-});
-
 app.get('/artist-country', async (req, res) => {
   const name = (req.query.name || '').toString().trim();
   const mbid = (req.query.mbid || '').toString().trim();

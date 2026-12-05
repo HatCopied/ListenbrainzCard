@@ -111,7 +111,8 @@ function fxEngine(ac, master, nodes, k) {   // k = intensidade, de 0 a 1
   }
 
   /* ---- uma música dos artistas passando pelo perfil: at = quando começa, off/len = pedaço do trecho ---- */
-  function song(mode, buf, at, off, len) {
+  function song(mode, buf, at, off, len, o) {
+    o = o || {};
     var src = ac.createBufferSource(), g = gn(0), tEnd = at + len, mk = 1, cur = src;
     src.buffer = buf; count++;
     function chain(n) { cur.connect(n); cur = n; return n; }
@@ -120,6 +121,9 @@ function fxEngine(ac, master, nodes, k) {   // k = intensidade, de 0 a 1
     function tn(type, f, vol) { tone(type, f, vol, at, len); }
     function lf(f, d, p) { lfo(f, d, p, at, len); }
     function ev(rate, fn) { each(rate, at, len, fn); }
+    if (mode !== "tape") {   // todos os perfis entram "pegando velocidade", como a fita (mais leve que a fita: 90% no fraco, 65% no forte, em 0,3 s)
+      src.playbackRate.setValueAtTime(L(0.9, 0.65), at); src.playbackRate.linearRampToValueAtTime(1, at + 0.3);
+    }
 
     if (mode === "am") {                 // Rádio AM antigo: estreito, de caixa, sobe e desce, estática
       chain(bq("highpass", L(150, 380), 0.7)); chain(bq("lowpass", L(5500, 2600), 0.7)); chain(bq("peaking", 1100, 0.9, L(0, 5)));
@@ -191,9 +195,11 @@ function fxEngine(ac, master, nodes, k) {   // k = intensidade, de 0 a 1
     }
     if (cur) { var og = gn(mk); cur.connect(og); og.connect(g); }
     g.connect(master);
-    var fi = 0.3, fo = 0.22;   // a música sai e entra "por baixo" do som de troca
+    var fi = o.fi || 0.3, fo = o.fo || 0.22, fo0 = Math.max(at + fi, tEnd - fo), dk = o.duck;   // a música sai e entra "por baixo" do som de troca; dk = abaixar sem parar (Roleta)
     g.gain.setValueAtTime(0.1, at); g.gain.linearRampToValueAtTime(1, at + fi);
-    g.gain.setValueAtTime(1, Math.max(at + fi, tEnd - fo)); g.gain.linearRampToValueAtTime(0.06, tEnd - 0.02); g.gain.setValueAtTime(0, tEnd);
+    if (dk && dk.at > at + fi && dk.at + dk.dur < fo0) { g.gain.setValueAtTime(1, dk.at); g.gain.linearRampToValueAtTime(dk.v, dk.at + dk.dur); g.gain.setValueAtTime(dk.v, fo0); }
+    else g.gain.setValueAtTime(1, fo0);
+    g.gain.linearRampToValueAtTime(0.06, tEnd - 0.02); g.gain.setValueAtTime(0, tEnd);
     add(src, at, tEnd + 0.05, off);
     return src;
   }
@@ -252,10 +258,11 @@ function fxEngine(ac, master, nodes, k) {   // k = intensidade, de 0 a 1
 /* FX-ENGINE-END */
 /* Transições entre as cenas (aba Som → Transição): Cortina (a de sempre), Sintonizando (procurando estação no rádio), Chuvisco (TV sem sinal) e Glitch.
    Cada uma tem a imagem (desenhada em renderAt) e o som (aqui). A última coluna é quanto tempo a troca dura, em segundos. */
-var TRANS = [["curtain", "Cortina", "A cena nova sobe por cima da anterior. O som da troca é o do perfil escolhido acima.", 0.5],
-  ["cs1", "Cortina + sintonia", "A cortina sobe com um fio de chiado na borda e o som do rádio procurando estação, no mesmo tempo da cortina (0,5 s).", 0.5],
-  ["cs2", "Cortina + chuvisco", "A cena nova sobe saindo do chuvisco, com dois saltinhos rápidos do rádio, no tempo da cortina.", 0.5],
-  ["scan", "Sintonizando", "Procurando estação no rádio: chiado, pedaços de emissoras e apitos, com o dial na tela, até a música entrar. Cada troca dura uns 1,7 s e o vídeo fica um pouco mais longo.", 1.7],];
+var TRANS = [["curtain", "Cortina", "A cena nova sobe por cima da anterior, e o vídeo começa direto na primeira cena. O som da troca é o do perfil escolhido acima.", 0.5],
+  ["cs1", "Cortina + sintonia", "A cortina sobe com um fio de chiado na borda e o som do rádio procurando estação, no mesmo tempo da cortina (0,5 s). O vídeo começa como quem liga o rádio (uns 1,5 s a mais).", 0.5],
+  ["cs2", "Cortina + chuvisco", "O padrão. A cena nova sobe saindo do chuvisco, com dois saltinhos rápidos do rádio, no tempo da cortina. O vídeo também começa saindo do chuvisco (uns 1,1 s a mais).", 0.5],
+  ["scan", "Sintonizando", "Procurando estação no rádio: chiado, pedaços de emissoras e apitos, com o dial na tela, até a música entrar. Cada troca dura uns 1,7 s e o vídeo fica um pouco mais longo. O vídeo também começa na sintonia.", 1.7],
+  ["roll", "Roleta", "Uma roleta de fotos dos seus artistas mais ouvidos gira (cada vez mais devagar, com som de roleta) e para no sorteado, e o círculo se abre na cena nova. Gira pouco pro 2º e mais pro 1º. Pro card ela nem aparece: só o som de sucesso e o círculo abrindo, de uma vez. A música não corta: abaixa aos poucos por trás da roleta e a próxima sobe quando ela trava. O vídeo também começa na roleta, até o 3º lugar, e fica uns 12 s mais longo. O dado (aba Música) sorteia outros artistas.", 3.4],];
 var OPENS = [["scan", "Sintonizando", "O vídeo começa como quem acaba de ligar o rádio: chiado e pedaços de emissoras, a imagem aparecendo do chuvisco e a música entrando. Dura uns 1,5 s a mais.", 1.5],
   ["static", "Chuvisco", "O vídeo começa em TV sem sinal e a imagem surge do chuvisco. Dura uns 1,1 s a mais.", 1.1],
   ["glitch", "Glitch", "O vídeo começa com a imagem falhando e se firmando. Dura uns 0,8 s a mais.", 0.8],
@@ -265,7 +272,28 @@ function loadTune(ac) {   // gravação real de alguém girando o dial do rádio
   var p = TUNE_AB || (TUNE_AB = fetch(TUNE_URL).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }));
   return p.then(function (ab) { return ab ? ac.decodeAudioData(ab.slice(0)) : null; }).catch(function () { return null; });
 }
-function trEngine(ac, master, nodes, k, tune) {
+/* ---------- Roleta: tempos e sons ---------- */
+var ROLL_LEN = { open: 3.0, second: 3.4, first: 5.6, card: 0.6 };   // duração da troca (s) na abertura (até o 3º), pro 2º, pro 1º (a giragem mais longa) e pro card; o vídeo cresce o que passar da cortina (0,5 s)
+function rollFlips(T, i0, iF) {   // instantes (0..T) em que a roleta troca de foto: bem rápido no começo e cada vez mais devagar, parando na sorteada em T
+  var g = Math.log(iF / i0) / T, ts = [], t = 0, n = 0;
+  while (t < T - 0.1 && n++ < 600) { ts.push(t); t += i0 * Math.exp(g * t); }
+  ts.push(T); return ts;
+}
+function rollTimes(L, card) {   // a roleta gira de a até b dentro da troca; depois vêm a trava (0,3 s) e o círculo abrindo a cena nova (0,5 s)
+  if (card) return { a: 0, b: 0, T: 0, times: [0] };   // pro card nem aparece a roleta: o som de sucesso e o círculo abrindo saem juntos, de uma vez
+  var a = 0.18, b = Math.max(a + 0.8, L - 0.8), T = b - a;
+  return { a: a, b: b, T: T, times: rollFlips(T, card ? 0.05 : 0.04, card ? 0.15 : 0.34) };
+}
+var ROLL_URLS = { tick: "/vendor/roleta-clique.wav", settle: "/vendor/roleta-parada.wav", win: "/vendor/roleta-sucesso.mp3" }, ROLL_AB = null;
+function loadRoll(ac) {   // clique e parada da roleta (da gravação enviada) e o som de sucesso do final; se algum não carregar, entra um som sintético
+  var ks = Object.keys(ROLL_URLS);
+  var p = ROLL_AB || (ROLL_AB = Promise.all(ks.map(function (k) { return fetch(ROLL_URLS[k]).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }); })));
+  return p.then(function (abs) {
+    return Promise.all(abs.map(function (ab) { return ab ? ac.decodeAudioData(ab.slice(0)).catch(function () { return null; }) : null; })).then(function (bs) { var o = {}; ks.forEach(function (k, i) { o[k] = bs[i]; }); return o; });
+  }).catch(function () { return null; });
+}
+
+function trEngine(ac, master, nodes, k, tune, roll) {
   var WB = null;
   function R(a, b) { return a + Math.random() * (b - a); }
   function T(t) { return Math.max(t, ac.currentTime + 0.003); }
@@ -315,7 +343,24 @@ function trEngine(ac, master, nodes, k, tune) {
       else { hop(t - 0.1, 0.55, 0.2 * v, 700, 5200); noise(t - 0.1, 0.5, "highpass", 3000, 3000, 0.7, 0.05 * v, 0.05, 0.2); }
     }
   }
-  function play(kind, t, L, entry) {
+  var RB = roll || null;
+  function rb(buf, at, gain, rate) {   // toca um som já carregado
+    if (!buf) return false;
+    var sr = ac.createBufferSource(), g = gn(gain); sr.buffer = buf; sr.playbackRate.value = rate || 1; sr.connect(g); g.connect(master); sr.start(T(at)); nodes.push(sr); return true;
+  }
+  function rollSound(t, L, entry, seg) {
+    var card = !!(seg && seg.type === "card"), rp;
+    rp = rollTimes(L, card);
+    if (!card) // um clique a cada troca de foto (mesmos instantes da imagem), mais fortes conforme a roleta desacelera
+    rp.times.forEach(function (x, j) {
+      if (j === rp.times.length - 1 && RB && RB.settle) return;
+      if (!rb(RB && RB.tick, t + rp.a + x, 0.7 * (0.5 + 0.5 * Math.pow(x / rp.T, 0.7)) * R(0.86, 1), R(0.94, 1.08))) tone("square", t + rp.a + x, 0.012, 1800, 900, 0.07);
+    });
+    if (!card && !rb(RB && RB.settle, t + rp.b, 1, 1)) tone("sine", t + rp.b, 0.35, 880, 660, 0.15);
+    if (card) { if (!rb(RB && RB.win, t + rp.b, 0.95, 1)) { tone("sine", t + rp.b, 0.5, 660, 660, 0.12); tone("sine", t + rp.b + 0.18, 0.5, 880, 880, 0.12); tone("sine", t + rp.b + 0.36, 0.7, 1320, 1320, 0.12); } }
+  }
+  function play(kind, t, L, entry, seg) {
+    if (kind === "roll") { rollSound(t, L, entry, seg); return; }
     if (kind.indexOf("cs") === 0) { fast(kind, t); return; }   // t = onde a troca começa (a cena nova), L = duração dela; entry = a abertura do vídeo (só uma entradinha)
     var a = entry ? t : t - 0.22, e = t + L - 0.1, d = e - a, v = 0.5 + 0.5 * k, i;
     if (kind === "scan") {
@@ -342,7 +387,7 @@ function trEngine(ac, master, nodes, k, tune) {
   return { play: play };
 }
 
-  var DEF = { sec: 4, cardSec: 25, start: 0, openMute: false, tpl: "classic", mode: "off", fxk: 60, trans: "curtain", opn: "scan" };
+  var DEF = { sec: 4, cardSec: 25, start: 0, openMute: false, tpl: "classic", mode: "off", fxk: 60, trans: "cs2", tv: 2 };
   var N_OPEN = 3;          // artistas na abertura: sempre 3
   var SEC_CYCLE = [4, 5, 6];   // o botão de segundos anda 4 → 5 → 6 → 4
   var SLOT_COL = ["#f5c518", "#c7ced8", "#cd7f32"];   // amarelo, prata, bronze: 1º, 2º e 3º artista (o card é branco)
@@ -436,7 +481,7 @@ function trEngine(ac, master, nodes, k, tune) {
   }
 
   /* ---------- tempo: quem aparece quando ---------- */
-  function trFull(k) { return k === "scan" || k === "static" || k === "glitch"; }   // as que trocam a cortina por outra coisa
+  function trFull(k) { return k === "scan" || k === "static" || k === "glitch" || k === "roll"; }   // as que trocam a cortina por outra coisa
   function curtainFx(cx, kind, p, e, H, tl) {   // enfeites da cortina das variantes "Cortina + …": tudo reto, na altura da borda da cortina
     var edge = H * (1 - e), tile = noiseTiles(Math.round(120 * H / W))[0], I = Math.sin(Math.PI * p);
     cx.save(); cx.imageSmoothingEnabled = false;
@@ -450,8 +495,10 @@ function trEngine(ac, master, nodes, k, tune) {
     cx.restore();
   }
   function trKind() { return TRANS.some(function (x) { return x[0] === S.set.trans; }) ? S.set.trans : "curtain"; }
-  function opKind() { return "scan"; }   // a abertura do vídeo é sempre o Sintonizando (sem opção de troca)
-  function opLen() { return 1.5; }
+  var OP_OF = { curtain: "none", cs1: "scan", cs2: "static", scan: "scan", roll: "roll" };   // a abertura do vídeo acompanha o tipo de transição escolhido (um tipo só pra tudo)
+  var OP_LEN = { none: 0, scan: 1.5, static: 1.1, roll: ROLL_LEN.open };
+  function opKind() { return OP_OF[trKind()] || "none"; }
+  function opLen() { return OP_LEN[opKind()] || 0; }
   function trLen() { return TRANS.filter(function (x) { return x[0] === trKind(); })[0][3]; }
   function nOpen() { return Math.min(N_OPEN, S.artists.length); }
   function monthEntry(name) { var na = U.normName(name), l = S.allArtists || [], i; for (i = 0; i < l.length; i++) if (U.sameArtist(U.normName(l[i].name), na)) return { e: l[i], rank: i + 1 }; return null; }
@@ -463,11 +510,16 @@ function trEngine(ac, master, nodes, k, tune) {
   }
   function keepSlots() { if (KEEP && S) { KEEP.slots = S.artists.slice(0, N_OPEN).map(function (a) { return a.name; }); KEEP.month = S.o.monthLabel || ""; } }
   function artAt(i) { return nOpen() - 1 - i; }   // cena i da abertura ↔ posição do artista (serve nos dois sentidos): começa no 3º e termina no 1º
+  function seamL(si, card) {   // duração da troca que ENTRA na cena si (a roleta tem tempos próprios: pro 2º, pro 1º e pro card)
+    if (trKind() !== "roll") return trLen();
+    return card ? ROLL_LEN.card : (artAt(si) === 0 ? ROLL_LEN.first : ROLL_LEN.second);
+  }
   function plan() {
-    var st = S.set, n = nOpen(), segs = [], t = 0, i, L = trLen(), ex = L - WIPE, e, OL = opLen();   // ex = tempo a mais que a transição escolhida toma de cada cena (0 na Cortina)
-    for (i = 0; i < n; i++) { e = i > 0 ? ex : OL; segs.push({ type: "intro", i: artAt(i), start: t, dur: st.sec + e, extra: e, lead: i > 0 ? 0 : OL, wipe: i > 0 ? L : OL, music: true }); t += st.sec + e; }
-    segs.push({ type: "card", start: t, dur: st.cardSec + ex, extra: ex, wipe: L });
-    return { segs: segs, total: t + st.cardSec + ex, mainStart: t, cardStart: t };
+    var st = S.set, n = nOpen(), segs = [], t = 0, i, e, OL = opLen(), roll = trKind() === "roll", oroll = opKind() === "roll", Li, Lc, exc;   // e = tempo a mais que a transição escolhida toma de cada cena (0 na Cortina)
+    for (i = 0; i < n; i++) { Li = i > 0 ? seamL(i, false) : 0; e = i > 0 ? Li - WIPE : (oroll ? OL - WIPE : OL); segs.push({ type: "intro", i: artAt(i), start: t, dur: st.sec + e, extra: e, lead: i > 0 || oroll ? 0 : OL, wipe: i > 0 ? Li : OL, shift: roll && (i > 0 || oroll) ? e : 0, music: true }); t += st.sec + e; }
+    Lc = seamL(n, true); exc = Lc - WIPE;
+    segs.push({ type: "card", start: t, dur: st.cardSec + exc, extra: exc, wipe: Lc, shift: roll ? exc : 0 });
+    return { segs: segs, total: t + st.cardSec + exc, mainStart: t, cardStart: t };
   }
   function segAt(p, t) {
     for (var i = p.segs.length - 1; i >= 0; i--) if (t >= p.segs[i].start) return i;
@@ -649,8 +701,7 @@ function trEngine(ac, master, nodes, k, tune) {
     /* topo */
     var fade = easeOut(clamp(tl / 0.5, 0, 1));
     x.save(); x.globalAlpha = fade; x.textBaseline = "alphabetic";
-    x.font = "700 30px " + MONO; setLS(x, 5); x.fillStyle = rgba(th.texto, 0.9); x.textAlign = "left";
-    x.fillText(S.shown === 1 ? "ARTISTA MAIS OUVIDO" : "TOP " + S.shown + " ARTISTAS", 70, 120);
+    x.font = "700 30px " + MONO; setLS(x, 5); x.fillStyle = rgba(th.texto, 0.9);   // sem o título "TOP 3 ARTISTAS": fica só o mês, à direita
     x.textAlign = "right"; x.fillStyle = rgba(th.texto, 0.6); x.fillText(String(S.o.monthLabel || "").toUpperCase(), W - 70, 120); setLS(x, 0);
     x.restore();
     /* nome enorme */
@@ -774,17 +825,18 @@ function trEngine(ac, master, nodes, k, tune) {
 
   /* ---------- montar o quadro de um instante ---------- */
   function drawSeg(x, seg, tl) {
-    var ld = seg.lead || 0;   // a primeira cena só começa a animar quando a abertura Sintonizando termina
+    var ld = seg.lead || 0, sh = seg.shift || 0;   // a primeira cena só começa a animar quando a abertura Sintonizando termina; na Roleta, quando o círculo começa a abrir
     if (ld) { tl = Math.max(0, tl - ld); }
-    if (seg.type === "card") drawCard(x, tl, seg.dur);
-    else { var a = S.artists[seg.i]; drawIntro(x, a, tl, seg.dur - ld, seg.music && !S.muted && !S.set.openMute); }
+    if (sh) tl = Math.max(0, tl - sh);
+    if (seg.type === "card") drawCard(x, tl, seg.dur - sh);
+    else { var a = S.artists[seg.i]; drawIntro(x, a, tl, seg.dur - ld - sh, seg.music && !S.muted && !S.set.openMute); }
   }
   function renderAt(cx, t, pl) {
     pl = pl || plan();
     var cw = cx.canvas.width, ch = cx.canvas.height, s = cw / W, si = segAt(pl, t), seg = pl.segs[si], tl = Math.max(0, t - seg.start);
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cw, ch);
-    if (si > 0 && tl < seg.wipe && trFull(trKind())) { drawTrans(cx, pl, si, tl, trKind()); return; }
-    if (si === 0 && tl < seg.wipe) { drawTrans(cx, pl, 0, tl, opKind()); return; }   // a abertura do vídeo
+    if (si > 0 && tl < seg.wipe && trFull(trKind())) { if (trKind() === "roll") drawRoll(cx, pl, si, tl); else drawTrans(cx, pl, si, tl, trKind()); return; }
+    if (si === 0 && tl < seg.wipe) { if (opKind() === "roll") drawRoll(cx, pl, 0, tl); else drawTrans(cx, pl, 0, tl, opKind()); return; }   // a abertura do vídeo (na Roleta, a roleta já gira até o 3º)
     cx.save(); cx.scale(s, s);
     if (si > 0 && tl < WIPE) {   // cortina: a cena nova sobe por cima da anterior
       var prev = pl.segs[si - 1], e = easeInOut(tl / WIPE), H = S.H;
@@ -800,8 +852,9 @@ function trEngine(ac, master, nodes, k, tune) {
   /* ---------- transições (imagem): a cena de cima vira a de baixo no meio do ruído ---------- */
   function rr(a, b) { var x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }   // "aleatório" que repete igual pro mesmo quadro
   function sstep(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
-  function nz(cx, tile, tl, w, h) {   // o chuvisco é UMA textura que só muda de lugar (12×/s): o codificador de vídeo acompanha o deslocamento em vez de gastar bits em ruído novo a cada quadro
-    var q = Math.floor(tl * 12), m = Math.round(w * 0.012);
+  function nz(cx, tile, tl, w, h) {   // o chuvisco troca de textura 12×/s (são 6 texturas que se alternam) e ainda balança um pouco de lugar: agora o vídeo sai em codificação própria e o ruído não borra mais o que vem depois
+    var q = Math.floor(tl * 12), m = Math.round(w * 0.012), ts = S.nt && S.nt.t;
+    if (ts && ts.indexOf(tile) >= 0) tile = ts[Math.floor(rr(q, 7) * ts.length)];
     cx.drawImage(tile, Math.round((rr(q, 1) - 0.5) * 2 * m) - m, Math.round((rr(q, 2) - 0.5) * 2 * m) - m, w + 2 * m, h + 2 * m);
   }
   function noiseTiles(h) {
@@ -843,7 +896,7 @@ function trEngine(ac, master, nodes, k, tune) {
     if (na > 0.01) {
       var tiles = noiseTiles(Math.round(120 * ch / cw)), tile = tiles[0];
       cx.save(); cx.imageSmoothingEnabled = false; cx.globalAlpha = clamp(na, 0, 1); nz(cx, tile, tl, cw, ch);
-      if (tr === "static" && I > 0.1) {   // faixa de ajuste correndo de cima pra baixo
+      if (tr === "static" && !op && I > 0.1) {   // faixa de ajuste correndo de cima pra baixo (na abertura do vídeo o chuvisco fica limpo, sem a linha)
         var by = ((p * 1.6) % 1) * ch, bh = ch * 0.16; cx.globalAlpha = 0.9 * I;
         cx.drawImage(tiles[Math.floor(rr(f, 98) * 6)], 0, 0, tile.width, Math.round(tile.height * 0.16), 0, by, cw, bh);
         cx.fillStyle = "rgba(255,255,255,0.6)"; cx.fillRect(0, by, cw, Math.max(2, ch * 0.004));
@@ -864,6 +917,87 @@ function trEngine(ac, master, nodes, k, tune) {
       }
     }
   }
+  /* ---------- Roleta: fotos girando num círculo e parando no sorteado ---------- */
+  var poolPhoto = {};   // artista → foto que a roleta usa (guardada enquanto o site está aberto)
+  var ROLL_POOL = 14;
+  function rollEntries() {   // o que passa na roleta: as fotos dos mais ouvidos (inclui os 3 da abertura)
+    var l = (S.pool && S.pool.length) ? S.pool : S.artists.slice(0, nOpen()).map(function (a) { return { name: a.name, url: a.sel[0] || a.photos[0] || "" }; });
+    return l.filter(function (e) { return e && e.url && got(e.url); });
+  }
+  function rollTarget(seg) {
+    if (seg.type === "card") return { name: String(S.o.monthLabel || S.user || "Seu card"), url: (S.snap && S.snap.banner && S.snap.banner.img) || "" };
+    var a = S.artists[seg.i]; return { name: a.name, url: a.sel[0] || a.photos[0] || "" };
+  }
+  function rollSeq(si, seg, K) {   // ordem das fotos que passam (aleatória, e muda com o dado); a última é sempre a do sorteado
+    var tg = rollTarget(seg), c = S.rollSeqC || (S.rollSeqC = {}), key = si + "|" + (S.rollSeed || 0) + "|" + K + "|" + tg.name + "|" + (S.pool ? S.pool.length : 0);
+    if (c[key]) return c[key];
+    var ents = rollEntries().filter(function (e) { return e.url !== tg.url && !U.sameArtist(U.normName(e.name), U.normName(tg.name)); });
+    ents = ents.map(function (e, i) { return { e: e, r: rr((S.rollSeed || 0) + si * 13.7, i * 5.3 + 1) }; }).sort(function (x, y) { return x.r - y.r; }).map(function (q) { return q.e; });
+    var out = [], i; for (i = 0; i < K - 1; i++) out.push(ents.length ? ents[i % ents.length] : tg);
+    out.push(tg); return (c[key] = out);
+  }
+  async function rollPrep() {   // pede a foto dos mais ouvidos que ainda não temos (3 por vez, com limite de tempo) e deixa as imagens prontas
+    if (trKind() !== "roll" || !S) return;
+    var me = S, names = (S.allArtists || []).slice(0, ROLL_POOL).map(function (e) { return e.name; });
+    var sig = names.join("|") + "#" + S.artists.slice(0, nOpen()).map(function (a) { return a.name + (a.sel[0] || ""); }).join("|");
+    if (S.poolSig === sig) return;
+    var own = function (nm) { return S.artists.slice(0, nOpen()).filter(function (a) { return U.sameArtist(U.normName(a.name), U.normName(nm)); })[0]; };
+    var todo = names.filter(function (nm) { return !own(nm) && !poolPhoto[U.norm(nm)]; }), i = 0;
+    async function worker() { while (i < todo.length && S === me) { var nm = todo[i++]; try { var l = await capMs(S.o.photos(nm), 6000); var u = (l || []).filter(Boolean)[0]; if (u) poolPhoto[U.norm(nm)] = u; } catch (e) { /* sem foto: fica de fora */ } } }
+    await capMs(Promise.all([worker(), worker(), worker()]), 10000);
+    if (!S || me !== S) return;
+    var ents = [];
+    names.forEach(function (nm) { var ar = own(nm), u = ar ? (ar.sel[0] || ar.photos[0]) : poolPhoto[U.norm(nm)]; if (u) ents.push({ name: nm, url: u }); });
+    await capMs(Promise.all(ents.map(function (e) { return imgFor(e.url); })), 6000);
+    if (!S || me !== S) return;
+    S.pool = ents.filter(function (e) { return got(e.url); }); S.poolSig = sig;
+  }
+  function drawRoll(cx, pl, si, tl) {
+    var seg = pl.segs[si], prev = pl.segs[si - 1], L = seg.wipe, s = cx.canvas.width / W, H = S.H, card = seg.type === "card", i;
+    var rp = rollTimes(L, card), a = rp.a, b = rp.b, rv = L - WIPE, K = rp.times.length, pos = card ? -1 : artAt(si);
+    var col = card ? rgba(S.th.destaque, 1) : (SLOT_COL[pos] || "#fff");
+    var cxm = W / 2, cym = H * 0.43, R = Math.min(W * 0.3, H * 0.19);
+    var seq = rollSeq(si, seg, K), ts = tl - a, k = -1;
+    for (i = 0; i < K; i++) { if (rp.times[i] <= ts) k = i; else break; }
+    var kk = Math.max(0, k), ent = seq[kk], since = k < 0 ? 9 : ts - rp.times[k], kick = k < 0 ? 0 : Math.exp(-since * 16);
+    var nxt = k + 1 < K ? rp.times[k + 1] : rp.times[K - 1] + 0.35, frac = k < 0 ? 0 : clamp((ts - rp.times[k]) / Math.max(0.02, nxt - rp.times[k]), 0, 1);
+    var appear = card ? 0 : easeOut(clamp(tl / a, 0, 1)), lock = clamp((tl - b) / 0.3, 0, 1), rev = clamp((tl - rv) / WIPE, 0, 1);
+    var sc = 0.55 + 0.45 * appear, N = 40, r1 = R * sc + 26, pr = R * sc * (1 + 0.045 * kick);
+    cx.save(); cx.scale(s, s);
+    if (prev) { drawSeg(cx, prev, prev.dur); cx.fillStyle = "rgba(0,0,0," + (0.82 * appear) + ")"; }   // a cena que acabou, escurecendo
+    else cx.fillStyle = "#0a0a0c";   // na abertura não há cena antes: a roleta nasce sobre o escuro
+    cx.fillRect(0, 0, W, H);
+    cx.save(); cx.globalAlpha = appear * (1 - rev); cx.translate(cxm, cym);
+    cx.save(); cx.rotate((kk + frac) * (Math.PI * 2 / N)); cx.lineCap = "round"; cx.lineWidth = 5;   // anel de marcas: avança uma marca a cada foto
+    for (i = 0; i < N; i++) {
+      var an = i * Math.PI * 2 / N, big = i % 5 === 0, r2 = r1 + (big ? 30 : 18);
+      cx.strokeStyle = big ? col : "rgba(255,255,255,0.45)"; cx.beginPath(); cx.moveTo(Math.cos(an) * r1, Math.sin(an) * r1); cx.lineTo(Math.cos(an) * r2, Math.sin(an) * r2); cx.stroke();
+    }
+    cx.restore();
+    cx.save(); cx.beginPath(); cx.arc(0, 0, pr, 0, Math.PI * 2); cx.clip();   // a foto da vez, dentro do círculo
+    var im = ent && ent.url ? got(ent.url) : null;
+    if (im) { var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, z = Math.max(2 * pr / iw, 2 * pr / ih); cx.drawImage(im, -iw * z / 2, -ih * z / 2, iw * z, ih * z); }
+    else { cx.fillStyle = "#222"; cx.fillRect(-pr, -pr, 2 * pr, 2 * pr); }
+    if (lock > 0 && lock < 1) { cx.fillStyle = "rgba(255,255,255," + (0.45 * (1 - lock)) + ")"; cx.fillRect(-pr, -pr, 2 * pr, 2 * pr); }
+    cx.restore();
+    if (lock > 0 && lock < 1) { cx.lineWidth = 36; cx.strokeStyle = col; cx.globalAlpha = appear * (1 - rev) * 0.3 * (1 - lock); cx.beginPath(); cx.arc(0, 0, pr + 8, 0, Math.PI * 2); cx.stroke(); cx.globalAlpha = appear * (1 - rev); }
+    cx.lineWidth = 16; cx.strokeStyle = lock > 0 ? col : "rgba(255,255,255,0.92)"; cx.beginPath(); cx.arc(0, 0, pr + 8, 0, Math.PI * 2); cx.stroke();
+    cx.save(); cx.translate(0, -(r1 + 44)); cx.rotate(-0.5 * kick); cx.fillStyle = col; cx.strokeStyle = "rgba(0,0,0,0.5)"; cx.lineWidth = 4;   // ponteiro: dá um tranco a cada foto
+    cx.beginPath(); cx.moveTo(-22, -26); cx.lineTo(22, -26); cx.lineTo(0, 30); cx.closePath(); cx.fill(); cx.stroke(); cx.restore();
+    cx.textAlign = "center"; cx.textBaseline = "middle";   // só a setinha: sem o "Xº LUGAR" em cima
+    var nm = String((ent && ent.name) || "").toUpperCase(), bw = W * 0.8, by = R * sc + 92;   // o nome da foto da vez, num retângulo
+    cx.font = "900 100px " + S.fam; setLS(cx, -2);
+    var fs = Math.min(112, 100 * (bw - 70) / Math.max(1, cx.measureText(nm).width)), bh = Math.round(fs * 1.5);
+    cx.fillStyle = lock > 0 ? col : "rgba(0,0,0,0.6)"; rrect(cx, -bw / 2, by, bw, bh, 22); cx.fill();
+    cx.font = "900 " + Math.round(fs) + "px " + S.fam; cx.fillStyle = lock > 0 ? "#111" : "#fff"; cx.fillText(nm, 0, by + bh / 2 + fs * 0.04); setLS(cx, 0);
+    cx.restore();
+    if (rev > 0) {   // o círculo se abre e mostra a cena nova
+      var rmax = Math.hypot(W, H) * 0.62, r0 = R * sc, rad = r0 + (rmax - r0) * Math.pow(rev, 2.2);
+      cx.save(); cx.beginPath(); cx.arc(cxm, cym, rad, 0, Math.PI * 2); cx.clip(); drawSeg(cx, seg, tl); cx.restore();
+      cx.save(); cx.globalAlpha = 1 - rev; cx.strokeStyle = col; cx.lineWidth = 14; cx.beginPath(); cx.arc(cxm, cym, rad, 0, Math.PI * 2); cx.stroke(); cx.restore();
+    }
+    cx.restore();
+  }
   var drawTok = 0;
   async function render() {
     if (!S || S.running) return;
@@ -880,6 +1014,7 @@ function trEngine(ac, master, nodes, k, tune) {
     if (sn.footer && sn.footer.frogSrc) list.push(sn.footer.frogSrc);
     S.shown = pl.segs.length - 1;
     await Promise.all(list.map(imgFor));
+    if (trKind() === "roll") await rollPrep();
   }
 
   /* ---------- trecho de música ---------- */
@@ -1001,7 +1136,7 @@ function trEngine(ac, master, nodes, k, tune) {
     var me = S;
     try {
       setStatus("Carregando as fotos e as músicas…");
-      var pl = plan(), snips = [], mainBuf = null, mainTr = curSong(), silent = [], tune = null, a0 = me.artists[0], impC = me.impCard || null, joinI = joinOn(), trMode = trKind(), trOn = trMode !== "curtain", opMode = opKind(), opOn = opMode !== "none";
+      var pl = plan(), snips = [], mainBuf = null, mainTr = curSong(), silent = [], tune = null, a0 = me.artists[0], impC = me.impCard || null, joinI = joinOn(), trMode = trKind(), trOn = trMode !== "curtain", opMode = opKind(), opOn = opMode !== "none", roll = null;
       await prepare();
       if (ac && !me.muted) {
         var jobs = (me.set.openMute ? [] : pl.segs.filter(function (g) { return g.type === "intro" && g.music; })).map(function (g) {
@@ -1012,7 +1147,8 @@ function trEngine(ac, master, nodes, k, tune) {
         if (joinI) mainBuf = a0.imp.buf;   // 1º juntado com o card: a música do card é a do 1º, direto
         else if (impC) mainBuf = impC.buf;
         else jobs.push(bufFor(mainTr, ac).then(function (b) { mainBuf = b; }));
-        if (trMode === "scan" || opMode === "scan") jobs.push(loadTune(ac).then(function (b) { tune = b; }));
+        if (trMode === "scan" || trMode.indexOf("cs") === 0 || opMode === "scan") jobs.push(loadTune(ac).then(function (b) { tune = b; }));
+        if (trMode === "roll") jobs.push(loadRoll(ac).then(function (b) { roll = b; }));
         await Promise.all(jobs);
         if (!mainBuf) silent.push(mainTr ? mainTr.name : "a música do card");
       }
@@ -1037,10 +1173,12 @@ function trEngine(ac, master, nodes, k, tune) {
             master.connect(lim); lim.connect(out);
           } else master.connect(out);
         }
-        function schedule(buf, at, off, len, fin, fout) {   // toca [off, off+len) do trecho a partir de "at", com entrada e saída suaves
-          var g = ac.createGain(), n = ac.createBufferSource(); n.buffer = buf; n.connect(g); g.connect(master);
+        function schedule(buf, at, off, len, fin, fout, duck) {   // toca [off, off+len) do trecho a partir de "at", com entrada e saída suaves; duck = {at, v, dur}: abaixa pra v (sem parar) a partir de "at"
+          var g = ac.createGain(), n = ac.createBufferSource(), fo = at + Math.max(fin, len - fout); n.buffer = buf; n.connect(g); g.connect(master);
           g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fin);
-          g.gain.setValueAtTime(1, at + Math.max(fin, len - fout)); g.gain.linearRampToValueAtTime(0, at + len);
+          if (duck && duck.at > at + fin && duck.at + duck.dur < fo) { g.gain.setValueAtTime(1, duck.at); g.gain.linearRampToValueAtTime(duck.v, duck.at + duck.dur); g.gain.setValueAtTime(duck.v, fo); }
+          else g.gain.setValueAtTime(1, fo);
+          g.gain.linearRampToValueAtTime(0, at + len);
           n.start(at, off, len); nodes.push(n);
         }
         function scheduleLong(buf, at, off, len, fin, fout) {   // o trecho do Deezer tem 30 s: se a música precisar durar mais, ela volta ao começo do trecho com 1 s de fusão
@@ -1054,30 +1192,32 @@ function trEngine(ac, master, nodes, k, tune) {
         var songId = function (t) { return t ? U.normName(t.artist) + "|" + U.looseTitle(t.name) : ""; };
         var joined = mainBuf ? snips.filter(function (sn) { return sn.seg.i === 0 && (joinI || (!a0.imp && !impC && songId(me.artists[0].track) === songId(mainTr))); })[0] : null;   // juntado: pelo botão da aba Importar ou, sem arquivos, quando é a mesma música
         var joinFx = !!(joined && (fx || trOn));   // com efeito ou transição: o #1 toca na cena dele e só o card (mesma música) segue limpo
-        var joinOff = PREV_AT;
+        var joinOff = PREV_AT, joinAt = 0, cst = (trMode === "roll") ? rollTimes(pl.segs[pl.segs.length - 1].wipe, true).b : (pl.segs[pl.segs.length - 1].extra || 0);   // quando a música do card entra: na Roleta, quando ela trava
+        var XF = (trOn && trMode !== "roll" && !fx) ? { pre: 0.25, post: 0.45, fade: 0.7 } : null;   // Cortina com som: as músicas se cruzam (a nova entra um pouco antes do corte e a antiga segue um pouco depois) em vez de cortar seco
         snips.forEach(function (sn) {
           if (sn === joined && !joinFx) return;
-          var ex = sn.seg.extra || 0, at0 = t1 + sn.seg.start + ex, len = Math.min(sn.seg.dur - ex + (trOn ? 0 : fx ? 0.04 : 0.12), sn.buf.duration), need = sn === joined ? total - sn.seg.start - ex : len, off = clamp(sn.st != null ? sn.st : PREV_AT, 0, Math.max(0, sn.buf.duration - need));   // sn.st = começo escolhido na aba Importar
-          if (sn === joined) joinOff = off;
-          if (fx) { fx.song(fxMode, sn.buf, at0, off, len); if (!trOn && !(opOn && sn.seg.start === 0)) fx.seam(fxMode, t1 + sn.seg.start, sn.seg.start === 0 ? 1 : 0); }   // 1ª música: só a entrada; nas outras, saída de uma e entrada da próxima
-          else schedule(sn.buf, at0, off, len, sn.seg.start === 0 ? 0.35 : 0.05, trOn ? 0.25 : 0.3);   // com transição, a música sai antes dela e a próxima entra no fim do ruído
+          var ex = (trMode === "roll") ? rollTimes(sn.seg.wipe, sn.seg.type === "card").b : (sn.seg.extra || 0), xi = XF && sn.seg.start > 0 ? XF.pre : 0, at0 = t1 + sn.seg.start + ex - xi, nx = pl.segs[pl.segs.indexOf(sn.seg) + 1], xo = XF && nx ? XF.post : 0, rl = trMode === "roll" && nx, rb = rl ? rollTimes(nx.wipe, nx.type === "card").b : 0, tail = rl ? rb + 0.6 : 0,   // a antiga segue até a roleta travar (e some em 0,6 s) enquanto a nova sobe   // Roleta: a música não para, segue por baixo e só abaixa enquanto a roleta gira (até o círculo abrir)
+          len = Math.min(sn.seg.dur - ex + xi + xo + tail + (trOn ? 0 : fx ? 0.04 : 0.25), sn.buf.duration), need = sn === joined ? total - sn.seg.start - ex + xi : len, off = clamp(sn.st != null ? sn.st : PREV_AT, 0, Math.max(0, sn.buf.duration - need));   // sn.st = começo escolhido na aba Importar
+          if (sn === joined) { joinOff = off; joinAt = at0 - t1; }
+          if (fx) { fx.song(fxMode, sn.buf, at0, off, len, { fi: sn.seg.start === 0 ? 0.3 : rl || trMode === "roll" ? 0.5 : 0.3, fo: rl ? 0.6 : 0.22, duck: rl && nx.type !== "card" ? { at: t1 + nx.start - 0.3, v: 0.45, dur: Math.min(1.0, rb + 0.25) } : null }); if (!trOn && !(opOn && sn.seg.start === 0)) fx.seam(fxMode, t1 + sn.seg.start, sn.seg.start === 0 ? 1 : 0); }   // 1ª música: só a entrada; nas outras, saída de uma e entrada da próxima
+          else schedule(sn.buf, at0, off, len, sn.seg.start === 0 ? 0.35 : (trMode === "roll" ? 0.25 : xi ? XF.fade : trOn ? 0.05 : 0.25), trOn ? (rl ? 0.6 : xo ? XF.fade : 0.25) : 0.35, rl && nx.type !== "card" ? { at: t1 + nx.start - 0.3, v: 0.45, dur: Math.min(1.0, rb + 0.25) } : null);   // com transição, a música sai antes dela e a próxima entra no fim do ruído
         });
         if (joined && joinFx) {
           // a mesma música continua do ponto onde o efeito parou (sem recomeçar), limpa, a partir do card
-          var cj = pl.mainStart + (pl.segs[pl.segs.length - 1].extra || 0), jl = total - cj, jo = clamp(joinOff + (cj - joined.seg.start - (joined.seg.extra || 0)), 0, Math.max(0, mainBuf.duration - jl));
-          scheduleLong(mainBuf, t1 + cj, jo, jl, trOn ? 0.25 : 0.12, 1.4);
+          var cj = pl.mainStart + cst - (XF ? XF.pre : 0), jl = total - cj, jo = clamp(joinOff + (cj - joinAt), 0, Math.max(0, mainBuf.duration - 1.5));   // sem encurtar pra caber: a música tem que continuar exatamente de onde o 1º parou (se faltar trecho, ela volta ao começo mais adiante, com fusão, nunca na troca)
+          scheduleLong(mainBuf, t1 + cj, jo, jl, XF ? XF.fade : 0.25, 1.4);
         } else if (joined) {
           var jst = joined.seg.start + (joined.seg.extra || 0), jlen = total - jst, joff = clamp(joined.st != null ? joined.st : PREV_AT, 0, Math.max(0, mainBuf.duration - jlen));
-          scheduleLong(mainBuf, t1 + jst, joff, jlen, 0.05, 1.4);
+          scheduleLong(mainBuf, t1 + jst, joff, jlen, 0.25, 1.4);
         } else if (mainBuf) {
           // Intro sem som: a música do card começa já na primeira foto e segue direto até o fim, sem recomeçar quando o card entra
-          var mfrom = me.set.openMute ? 0 : pl.mainStart + (pl.segs[pl.segs.length - 1].extra || 0);
+          var mfrom = me.set.openMute ? 0 : pl.mainStart + cst - (XF ? XF.pre : 0);
           var mlen = total - mfrom, moff = clamp(impC ? impC.start : me.set.start, 0, Math.max(0, mainBuf.duration - mlen));
-          scheduleLong(mainBuf, t1 + mfrom, moff, mlen, mfrom > 0 ? 0.12 : 0.5, 1.4);
+          scheduleLong(mainBuf, t1 + mfrom, moff, mlen, mfrom > 0 ? (XF ? XF.fade : 0.25) : 0.5, 1.4);
         }
         if ((trOn || opOn) && master) {   // som da abertura do vídeo e das transições escolhidas
-          var te = trEngine(ac, master, nodes, 0.65, tune);
-          pl.segs.forEach(function (g, gi) { if (gi > 0) { if (trOn) te.play(trMode, t1 + g.start, g.wipe, false); } else if (opOn) te.play(opMode, t1, g.wipe, true); });
+          var te = trEngine(ac, master, nodes, 0.65, tune, roll);
+          pl.segs.forEach(function (g, gi) { if (gi > 0) { if (trOn) te.play(trMode, t1 + g.start, g.wipe, false, g); } else if (opOn) te.play(opMode, t1, g.wipe, true, g); });
         }
         if (fx && fx.count() && !trOn) {   // a troca pra música limpa tem só a saída do efeito; depois vem o som certo, sem ruído
           var cleanAt = joinFx ? pl.mainStart : joined ? joined.seg.start : (!me.set.openMute && mainBuf ? pl.mainStart : -1);
@@ -1202,6 +1342,7 @@ function trEngine(ac, master, nodes, k, tune) {
     ".hca-pfoot{display:flex;gap:8px;justify-content:flex-end}",
     ".hca-chip{border-color:var(--c,rgba(255,255,255,.14))}.hca-chip.on{background:var(--c,var(--hcs-a));color:#111}",
     ".hca-slots{display:flex;flex-direction:column;gap:6px}",
+    ".hca-dice.go svg{animation:hcadice .6s ease}@keyframes hcadice{0%{transform:rotate(0)}55%{transform:rotate(400deg) scale(1.25)}100%{transform:rotate(360deg) scale(1)}}",
     ".hca-slot{--c:#fff;--cb:rgba(255,255,255,.07);--cbh:rgba(255,255,255,.16);display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid transparent;border-left:4px solid var(--c);border-radius:10px;background:var(--cb);color:#fff;text-align:left;cursor:pointer;font-family:inherit}",
     ".hca-slot:hover{background:var(--cbh)}.hca-slot.on{background:var(--cbh);border-color:var(--c)}",
     ".hca-srow{display:flex;gap:6px;align-items:stretch}.hca-srow .hca-slot{flex:1;min-width:0;width:auto}",
@@ -1251,7 +1392,11 @@ function trEngine(ac, master, nodes, k, tune) {
     var by = {}; (o.tracks || []).forEach(function (t) { by[tkey(t)] = t; });
     S.mtracks = (o.monthTracks || []).filter(function (m) { return m && m.name && m.count > 0; }).map(function (m) { var b = by[tkey(m)]; return b ? Object.assign({}, b, { count: m.count }) : m; }).sort(function (a, b) { return b.count - a.count; });
     S.allArtists = (o.allArtists || o.artists || []).filter(function (a) { return a && a.name; });
+    S.rollSeed = Math.random() * 1000;   // muda a ordem das fotos que passam na roleta (o dado sorteia de novo)
     S.artists = (o.artists || []).slice(0, N_OPEN).map(function (a) { return mkArtist(a.name, a.count); });
+    if ((!KEEP || KEEP.user !== S.user) && window.HCKeep) {   // recarregou a página (menos de 1 h): pega o que estava escolhido
+      var rk = HCKeep.get("anim|" + S.user); if (rk && rk.user === S.user) { KEEP = rk; KEEP.imp = {}; }
+    }
     if (KEEP && KEEP.user === S.user && KEEP.month === (S.o.monthLabel || "") && KEEP.slots && KEEP.slots.length === S.artists.length) {   // a ordem e os artistas que a pessoa pôs nas vagas continuam ao voltar pro modo Animado
       var prev = S.artists.slice();
       S.artists = KEEP.slots.map(function (nm) { var na = U.normName(nm), ex = prev.filter(function (x) { return U.normName(x.name) === na; })[0]; return ex || mkArtist(nm); });
@@ -1260,13 +1405,14 @@ function trEngine(ac, master, nodes, k, tune) {
       S.songSel = KEEP.card; S.muted = KEEP.muted; S.tab = KEEP.tab;
       S.artists.forEach(function (a) { if (KEEP.art[a.name]) a.track = KEEP.art[a.name]; if (KEEP.imp && KEEP.imp[a.name]) a.imp = KEEP.imp[a.name]; });
     } else KEEP = { user: S.user, card: null, art: {}, muted: false, tab: "song", slots: null, month: "", imp: {}, impCard: null, join: false };
-    KEEP.imp = KEEP.imp || {}; S.impCard = KEEP.impCard || null; S.join = !!KEEP.join;   // arquivos importados (aba Importar) continuam ao trocar de aba do site
+    KEEP.imp = KEEP.imp || {}; S.impCard = null; S.join = true;   // arquivos importados (aba Importar) continuam ao trocar de aba do site
     if (SEC_CYCLE.indexOf(S.set.sec) < 0) S.set.sec = DEF.sec;
     S.set.openMute = !!S.set.openMute;
     if (FX_OLD[S.set.mode]) S.set.mode = FX_OLD[S.set.mode];   // modos antigos viram os novos (Rádio → Rádio AM, TV antiga → TV de Tubo, Vinil → Lo-Fi…)
     if (!FX_MODES.some(function (m) { return m[0] === S.set.mode; })) S.set.mode = S.set.radio ? "am" : "off";   // quem já tinha o Rádio ligado continua com ele
     S.set.fxk = clamp(Math.round(+S.set.fxk), 0, 100); if (isNaN(S.set.fxk)) S.set.fxk = DEF.fxk;
-    if (saved.opn === undefined) S.set.trans = "curtain";   // v178 deixava Sintonizando em todas as trocas: agora só a abertura usa, e as trocas voltam pra Cortina
+    if (saved.tv !== 2) { S.set.trans = DEF.trans; S.set.tv = 2; }   // o padrão agora é Cortina + chuvisco (vale pra abertura e pras trocas): quem tinha outra salva volta pra ele uma vez
+    delete S.set.opn;
     if (!TRANS.some(function (x) { return x[0] === S.set.trans; })) S.set.trans = DEF.trans;   // quem tinha Chuvisco, Glitch ou Cortina + glitch volta pra Cortina
     delete S.set.radio; delete S.set.noise;
     U.ensureStyle();
@@ -1276,9 +1422,21 @@ function trEngine(ac, master, nodes, k, tune) {
     render();
     return true;
   }
+  var keepLast = "";
+  function keepPersist() {   // guarda por 1 hora as músicas/ordem/opções escolhidas (os arquivos importados não)
+    if (!KEEP || !window.HCKeep) return;
+    try {
+      if (S && !S.closed) { KEEP.muted = S.muted; KEEP.tab = S.tab; }
+      var c = { user: KEEP.user, card: KEEP.card, art: KEEP.art, muted: KEEP.muted, tab: KEEP.tab, slots: KEEP.slots, month: KEEP.month };
+      var j = JSON.stringify(c); if (j === keepLast) return; keepLast = j;
+      HCKeep.put("anim|" + KEEP.user, c);
+    } catch (e) { /* ok */ }
+  }
+  setInterval(keepPersist, 2000);
   function close() {
     if (!S) return;
     if (KEEP) { KEEP.muted = S.muted; KEEP.tab = S.tab; }
+    keepPersist();
     ppClose(false); impStop(); try { if (IP.ac) IP.ac.close(); } catch (e0) { /* ok */ } IP.ac = null; S.closed = true; if (S.running) S.running.stop();
     (S.mounted || []).forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
     S = null;
@@ -1362,7 +1520,7 @@ function trEngine(ac, master, nodes, k, tune) {
     if (S.set.tpl === id) { if (!isSized(id)) return; S.set.dsz = S.set.dsz === 2 ? 3 : S.set.dsz === 3 ? 1 : 2; }   // toque de novo no disco: médio → grande → pequeno
     else { S.set.tpl = id; S.set.dsz = 2; }   // ao ativar, começa no médio
     saveSet(); S.photoSig = ""; showScene(Math.min(curIdx(), nOpen() ? curIdx() : 0)); refresh(); }
-  function saveSet() { var s = S.set; lsSet(STORE, { sec: s.sec, openMute: s.openMute, tpl: s.tpl, dsz: s.dsz, mode: s.mode, fxk: s.fxk, trans: s.trans, opn: s.opn }); }
+  function saveSet() { var s = S.set; lsSet(STORE, { sec: s.sec, openMute: s.openMute, tpl: s.tpl, dsz: s.dsz, mode: s.mode, fxk: s.fxk, trans: s.trans, tv: s.tv }); }
 
   function stepper(get, set, min, max, step, fmt) {
     var v = el("b"), dn = el("button", { type: "button", text: "−" }), up = el("button", { type: "button", text: "+" });
@@ -1384,7 +1542,6 @@ function trEngine(ac, master, nodes, k, tune) {
     $.bar = el("i"); $.barBox = el("div", { class: "hca-bar" }, [$.bar]);
 
     /* cenas: pra ver cada uma parada */
-    $.chips = el("div", { class: "hca-chips" });
     /* abas */
     var TABS = [["song", "Música"], ["open", "Templates"], ["photos", "Fotos"], ["sound", "Som"], ["import", "Importar"]];
     $.tabs = TABS.map(function (p) { return el("button", { class: "hcs-t2", type: "button", text: p[1], onclick: function () { if (p[0] !== "import") impStop(); S.tab = p[0]; refresh(); } }); });
@@ -1395,7 +1552,9 @@ function trEngine(ac, master, nodes, k, tune) {
     $.lupa = el("button", { class: "hcs-lupa", type: "button", title: "Buscar música", "aria-label": "Buscar música", onclick: toggleSearch }); $.lupa.innerHTML = IC.lupa;
     $.find = el("input", { class: "hcs-find", type: "search", autocomplete: "off", placeholder: "Buscar uma música…", oninput: onFind, onkeydown: function (e) { if (e.key === "Escape") { e.stopPropagation(); closeSearch(); } } });
     $.res = el("div", { class: "hcs-res" }); $.list = el("div", { class: "hcs-list" });
-    $.paneSong = el("div", { class: "hcs-pane" }, [$.slots, el("div", { class: "hcs-lh" }, [$.lb, $.lupa]), $.find, $.res, $.list]);
+    $.dice = el("button", { class: "hcs-lupa hca-dice", type: "button", title: "Sortear outros artistas (os mais ouvidos, diferentes dos de agora)", "aria-label": "Sortear outros artistas", onclick: rollDice });
+    $.dice.innerHTML = DICE_SVG;
+    $.paneSong = el("div", { class: "hcs-pane" }, [el("div", { class: "hcs-lh" }, [el("div", { class: "hcs-lb", text: "Abertura" }), $.dice]), $.slots, el("div", { class: "hcs-lh" }, [$.lb, $.lupa]), $.find, $.res, $.list]);
 
     /* Templates da abertura: já prontos, sem edição; a foto de cada artista e a música continuam escolhidas nas outras abas */
     $.tplCv = TEMPLATES.map(function () { return el("canvas", { class: "hcs-tpth", width: "240", height: String(Math.round(240 * S.H / W)) }); });
@@ -1422,15 +1581,13 @@ function trEngine(ac, master, nodes, k, tune) {
     ]);
 
     /* Importar: o arquivo de música de cada vaga (3º, 2º, 1º e card) e onde cada trecho começa */
-    $.impJoin = el("button", { class: "hcs-opt hca-join", type: "button", text: "Juntar o 1º com o card", title: "A música do 1º segue direto, sem recomeçar, até o fim do card", onclick: function () { if (S.running) return; S.join = !S.join; KEEP.join = S.join; S.impSig = ""; refresh(); } });
-    $.impJoinHint = el("div", { class: "hca-hint" }); $.impIntro = el("div", { class: "hca-hint" });
+    $.impIntro = el("div", { class: "hca-hint" });
     $.impBox = el("div", { class: "hca-imps" }); $.impRows = []; $.impPlays = [];
     $.paneImp = el("div", { class: "hcs-pane" }, [el("div", { class: "hcs-lb", text: "Importar música" }),
-      el("div", { class: "hca-hint", text: "Insira o arquivo da música de cada vaga e arraste a janela pra escolher onde ela começa (ao soltar, toca sozinha dali). Quem ficar sem arquivo usa o trecho do Deezer, então dá pra importar só uma vaga. O nome na tela continua o da música escolhida na aba Música. Os arquivos ficam enquanto o site estiver aberto." }),
-      $.impIntro, $.impJoin, $.impJoinHint, $.impBox]);
+      $.impIntro, $.impBox]);
 
     $.st = el("div", { class: "hcs-st" });
-    var side = el("div", { class: "hcs-side hcs-embed" }, [el("div", { class: "hcs-tabs2 hca-tabs" }, $.tabs), $.chips, $.paneSong, $.paneOpen, $.paneFotos, $.paneSound, $.paneImp, $.st]);
+    var side = el("div", { class: "hcs-side hcs-embed" }, [el("div", { class: "hcs-tabs2 hca-tabs" }, $.tabs), $.paneSong, $.paneOpen, $.paneFotos, $.paneSound, $.paneImp, $.st]);
     side.style.setProperty("--hcs-a", "rgb(var(--color-destaque))");
     $.stage = el("div", { class: "hcs-stage" }, [$.rail, $.cv, $.barBox]);
     $.stage.style.setProperty("--hcs-a", "rgb(var(--color-destaque))");
@@ -1479,6 +1636,7 @@ function trEngine(ac, master, nodes, k, tune) {
   /* ---------- aba Importar: arquivo de música próprio em cada vaga (3º, 2º, 1º e card) e onde cada trecho começa ----------
      Quem não tem arquivo continua com o trecho do Deezer (dá pra importar em só uma vaga). Os arquivos ficam na memória enquanto o site estiver aberto. */
   var IP = { ac: null, node: null, timer: 0, tok: 0, raf: 0, row: null };
+  var IP_PREV = 5;   // a prévia ao escolher o ponto toca só 5 s: o bastante pra ver se é o momento certo
   var IP_WAIT = 350;   // soltou a janela: espera isso e toca do ponto escolhido (se mexer de novo, recomeça)
   function fmtT(t) {
     t = Math.max(0, Math.round(t * 10) / 10); var m = Math.floor(t / 60), s = t - m * 60;
@@ -1490,15 +1648,14 @@ function trEngine(ac, master, nodes, k, tune) {
     return /^\d+(?:\.\d+)?$/.test(v) ? +v : NaN;
   }
   function impAt(i) { var n = nOpen(); return i < n ? (S.artists[artAt(i)].imp || null) : (S.impCard || null); }   // i = cena (0, 1, 2 = 3º, 2º, 1º; nOpen() = card)
-  function joinOn() { var a = S.artists[0]; return !!(S.join && a && a.imp && !S.set.openMute); }   // juntar vale só com o arquivo do 1º e a Intro com som
+  function joinOn() { var a = S.artists[0]; return !!(a && a.imp && !S.set.openMute); }   // o 1º sempre segue direto no card (vale com o arquivo do 1º e a Intro com som)
   function impWinLen(i) {   // quantos segundos da música a vaga usa no vídeo
     var n = nOpen();
     if (i === n) return S.set.openMute ? plan().total : S.set.cardSec;
     return S.set.sec + (i === n - 1 && joinOn() ? S.set.cardSec : 0);
   }
   function setImp(i, imp) {
-    if (i < nOpen()) { var a = S.artists[artAt(i)]; a.imp = imp || null; if (imp) KEEP.imp[a.name] = imp; else { delete KEEP.imp[a.name]; if (artAt(i) === 0) { S.join = false; KEEP.join = false; } } }   // tirou o arquivo do 1º: o Juntar desliga junto
-    else { S.impCard = imp || null; KEEP.impCard = S.impCard; }
+    if (i < nOpen()) { var a = S.artists[artAt(i)]; a.imp = imp || null; if (imp) KEEP.imp[a.name] = imp; else delete KEEP.imp[a.name]; }
     S.impSig = ""; S.slotSig = "";
   }
   function impUnlock() {   // o celular só libera o som dentro de um toque
@@ -1535,11 +1692,11 @@ function trEngine(ac, master, nodes, k, tune) {
     var tok = ++IP.tok; impUnlock(); var ac = IP.ac; if (!ac) return;
     try { if (ac.state === "suspended") await ac.resume(); } catch (e) { /* segue */ }
     if (S !== me || tok !== IP.tok) return;
-    var imp = r.imp, buf = imp.buf, len = Math.min(r.len, buf.duration - imp.start); if (len < 0.2) return;
+    var imp = r.imp, buf = imp.buf, len = Math.min(IP_PREV, r.len, buf.duration - imp.start); if (len < 0.2) return;
     var node = ac.createBufferSource(), g = ac.createGain(), t0 = ac.currentTime + 0.02;
     node.buffer = buf; node.connect(g); g.connect(ac.destination);
-    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.04);   // entrada e saída suaves (sem estalo)
-    g.gain.setValueAtTime(1, t0 + Math.max(0.05, len - 0.08)); g.gain.linearRampToValueAtTime(0, t0 + len);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(1, t0 + 0.12);   // entrada e saída suaves (sem estalo)
+    g.gain.setValueAtTime(1, t0 + Math.max(0.13, len - 0.25)); g.gain.linearRampToValueAtTime(0, t0 + len);
     IP.node = node; IP.row = r;
     node.onended = function () { if (IP.node === node) { IP.node = null; cancelAnimationFrame(IP.raf); r.head.style.display = "none"; if (r.play) r.play.textContent = "Ouvir"; } };
     node.start(t0, imp.start, len);
@@ -1578,13 +1735,12 @@ function trEngine(ac, master, nodes, k, tune) {
     if (card) box.style.setProperty("--c", "#ffffff");
     box.appendChild(el("div", { class: "hca-ih" }, [el("span", { class: "hca-sb", text: card ? "CARD" : rankTxt(ar) }), el("b", { text: card ? "Música do card" : ar.name }), imp ? el("span", { class: "hca-vb ok", text: "ARQUIVO" }) : null]));
     r.box = box;
-    if (card && joinOn()) { box.appendChild(el("div", { class: "hca-hint", text: "Junto com o 1º: a música dele segue direto até o fim do card." + (S.impCard ? " O arquivo que você pôs aqui fica guardado, sem uso, enquanto o Juntar estiver ligado." : "") })); return r; }
     var file = el("input", { type: "file", accept: "audio/*", style: "display:none" });
     file.addEventListener("change", function () { var f = file.files && file.files[0]; file.value = ""; if (f) impLoad(i, f); });
     var pick = el("button", { class: "hcs-opt", type: "button", text: imp ? "Trocar a música" : "Inserir música", onclick: function () { impUnlock(); file.click(); } });
     var btns = [pick, file];
     if (imp) {
-      r.play = el("button", { class: "hcs-opt", type: "button", text: "Ouvir", title: "Ouvir a partir do ponto escolhido", onclick: function () { if (IP.node && IP.row === r) { impStop(); } else { impUnlock(); impStop(); impPlay(r); } } });
+      r.play = el("button", { class: "hcs-opt", type: "button", text: "Ouvir", title: "Ouvir 5 s a partir do ponto escolhido", onclick: function () { if (IP.node && IP.row === r) { impStop(); } else { impUnlock(); impStop(); impPlay(r); } } });
       var rm = el("button", { class: "hcs-opt", type: "button", text: "Tirar", title: "Tirar o arquivo (volta pro trecho do Deezer)", onclick: function () { impStop(); setImp(i, null); refresh(); } });
       btns = [pick, r.play, rm, file]; rm.disabled = busy; r.play.disabled = busy;
       S.$.impPlays.push(r.play);
@@ -1629,17 +1785,13 @@ function trEngine(ac, master, nodes, k, tune) {
     return r;
   }
   function renderImport() {
-    var $ = S.$, n = nOpen(), i, busy = !!S.running, parts = [], a0 = S.artists[0], can = !!(a0 && a0.imp) && !S.set.openMute;
-    $.impJoin.classList.toggle("on", can && !!S.join); $.impJoin.disabled = busy || !can;
-    $.impJoinHint.textContent = !(a0 && a0.imp) ? "Insira o arquivo do 1º pra poder juntar." : S.set.openMute ? "A Intro está sem som: ligue a Intro pra poder juntar."
-      : S.join ? "Ligado: a música do 1º segue direto até o fim do card, sem recomeçar. O efeito e a transição escolhidos na aba Som valem na cena do 1º, e o card segue limpo, do mesmo ponto."
-      : "Desligado: o card usa a própria música dele.";
+    var $ = S.$, n = nOpen(), i, busy = !!S.running, parts = [];
     $.impIntro.textContent = S.set.openMute ? "A Intro está sem som: as músicas do 3º, 2º e 1º não tocam (só a do card, desde a primeira foto)." : "";
-    for (i = 0; i <= n; i++) { var im = impAt(i); parts.push((i < n ? S.artists[artAt(i)].name : "card") + ":" + (im ? im.name + "/" + im.buf.duration.toFixed(2) : "-") + ":" + impWinLen(i)); }
-    var sig = parts.join("|") + "|" + (joinOn() ? 1 : 0) + (S.set.openMute ? 1 : 0) + (busy ? 1 : 0) + "|" + (S.impCard ? 1 : 0);
+    for (i = 0; i < n; i++) { var im = impAt(i); parts.push((i < n ? S.artists[artAt(i)].name : "card") + ":" + (im ? im.name + "/" + im.buf.duration.toFixed(2) : "-") + ":" + impWinLen(i)); }
+    var sig = parts.join("|") + "|" + (joinOn() ? 1 : 0) + (S.set.openMute ? 1 : 0) + (busy ? 1 : 0) + "|0";
     if (sig === S.impSig) return; S.impSig = sig; impStop();
     $.impBox.innerHTML = ""; $.impRows = []; $.impPlays = [];
-    for (i = 0; i <= n; i++) { var r = impRow(i); $.impRows.push(r); $.impBox.appendChild(r.box); }
+    for (i = 0; i < n; i++) { var r = impRow(i); $.impRows.push(r); $.impBox.appendChild(r.box); }
   }
   function setSlotTrack(i, t) {
     if (!S || S.running) return;
@@ -1654,6 +1806,32 @@ function trEngine(ac, master, nodes, k, tune) {
     } else { S.songSel = t; S.pickedSong = null; KEEP.card = t; }
     S.slotSig = ""; S.listSig = ""; askInfo(t); refresh(); scheduleRender();
   }
+  /* Dado: sorteia 3 artistas novos entre os mais ouvidos do mês, sempre diferentes dos que estão nas vagas agora, em ordem aleatória.
+     Só roda quando a pessoa clica nele: trocar um artista na mão nunca mexe no dado (e escolher um que já aparece em outra vaga só troca os dois de lugar). */
+  var DICE_POOL = 12;
+  var DICE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/></svg>';
+  function shuf(arr) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+  function rollDice() {
+    if (!S || S.running) return;
+    var n = nOpen(), top = (S.allArtists || []).slice(0, DICE_POOL), cur = S.artists.slice(0, n).map(function (a) { return U.normName(a.name); });
+    var isCur = function (e) { var ne = U.normName(e.name); return cur.some(function (c) { return U.sameArtist(c, ne); }); };
+    var pick = shuf(top.filter(function (e) { return !isCur(e); })).slice(0, n);
+    if (pick.length < n) pick = pick.concat(shuf(top.filter(isCur)).slice(0, n - pick.length));   // poucos artistas no mês: completa com os que já estavam
+    if (pick.length < n) return;
+    shuf(pick);
+    var old = S.artists.slice();
+    S.artists = pick.map(function (e) {
+      var ne = U.normName(e.name), ex = old.filter(function (x) { return U.sameArtist(U.normName(x.name), ne); })[0];
+      if (ex) return ex;
+      var na = mkArtist(e.name, e.count); if (KEEP && KEEP.art && KEEP.art[na.name]) na.track = KEEP.art[na.name];
+      loadPhotos(na, false); loadAlbums(na); askInfo(na.track); return na;
+    }).concat(old.slice(n));
+    S.rollSeed = Math.random() * 1000; S.rollSeqC = null; S.poolSig = "";
+    keepSlots(); S.slotSig = ""; S.listSig = ""; S.photoSig = ""; S.impSig = "";
+    if ($ref()) { $ref().dice.classList.remove("go"); void $ref().dice.offsetWidth; $ref().dice.classList.add("go"); }
+    refresh(); scheduleRender();
+  }
+  function $ref() { return S && S.$; }
   function moveSlot(i, d) {   // troca de lugar duas cenas da abertura: o artista (com música e fotos) vai junto; as cores ficam nas vagas
     if (!S || S.running) return; var a = artAt(i), b = artAt(i + d); if (b < 0 || b >= nOpen()) return;
     var tmp = S.artists[a]; S.artists[a] = S.artists[b]; S.artists[b] = tmp; keepSlots();
@@ -1922,19 +2100,9 @@ function trEngine(ac, master, nodes, k, tune) {
     if (S.tab === "import") renderImport(); else impStop();
     $.fxBtns.forEach(function (b, i) { b.classList.toggle("on", FX_MODES[i][0] === S.set.mode); b.disabled = busy; });
     $.trBtns.forEach(function (b, i) { b.classList.toggle("on", TRANS[i][0] === trKind()); b.disabled = busy; });
-    $.trHint.textContent = TRANS.filter(function (m) { return m[0] === trKind(); })[0][2];
+    $.trHint.textContent = TRANS.filter(function (m) { return m[0] === trKind(); })[0][2] + "  [módulo v212]";
     $.fxK.value = S.set.fxk; $.fxK.disabled = busy || S.set.mode === "off"; $.fxKW.style.opacity = S.set.mode === "off" ? 0.35 : 1;
     $.fxHint.textContent = FX_MODES.filter(function (m) { return m[0] === S.set.mode; })[0][2] + (S.set.mode === "off" ? "" : " Vale na prévia e no vídeo gravado.");
-    /* chips das cenas */
-    var want = pl.segs.length;
-    if ($.chips.childNodes.length !== want) {
-      $.chips.innerHTML = "";
-      pl.segs.forEach(function (g, i) {
-        var c = el("button", { class: "hca-chip", type: "button", text: g.type === "card" ? "Card" : String(g.i + 1), onclick: function () { showScene(i); } });
-        c.style.setProperty("--c", g.type === "card" ? "#ffffff" : SLOT_COL[g.i]); $.chips.appendChild(c);
-      });
-    }
-    Array.prototype.forEach.call($.chips.childNodes, function (b, i) { b.classList.toggle("on", i === cur); b.disabled = busy; });
     var ar = slotArtist(cur);
     $.lb.textContent = ar ? "Música de " + ar.name : "Música do card";
     $.find.placeholder = ar ? "Buscar música de " + ar.name + "…" : "Buscar uma música…";

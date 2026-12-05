@@ -2090,10 +2090,11 @@
   <div class="lm-backfill" id="lm-backfill"></div>
 
   <!-- SCRIPT ÚNICO: busca no Last.fm com base no usuário digitado no painel lateral -->
-  <script src="/vendor/hc-import.js?v=167"></script>
+  <script src="/vendor/hc-keep.js?v=1"></script>
+  <script src="/vendor/hc-import.js?v=168"></script>
   <script src="/vendor/hc-share.js?v=193"></script>
   <script src="/vendor/hc-mp4.js?v=193"></script>
-  <script src="/vendor/hc-anim.js?v=194"></script>
+  <script src="/vendor/hc-anim.js?v=212"></script>
   <script>
     (function () {
       // A API key do Last.fm é a do PRÓPRIO usuário que estiver usando o
@@ -2714,12 +2715,21 @@
       // indisponível ou cheio, o projeto continua funcionando normalmente.
       var STORAGE_CACHE_VERSION = 2;
       var MONTH_CACHE_PREFIX = "lastmonth-rewind-v" + STORAGE_CACHE_VERSION + "m2-";   // m2: minutos recalculados contando as faixas fora do top 400
-      // Meses já encerrados podem permanecer no navegador sem expiração.
-      // O mês corrente é tratado separadamente e pode ser atualizado a cada hora.
+      // Nada fica guardado por mais de 1 hora (só pra um recarregar sem querer não perder o que já estava na tela):
+      // ao abrir o save, o ListenBrainz é lido de novo, todos os meses.
       var CURRENT_MONTH_CACHE_MAX_AGE_MS = 60 * 60 * 1000;
       var ARTIST_PHOTO_CACHE_PREFIX = "lastmonth-artist-photos-v" + STORAGE_CACHE_VERSION + "-";
       var ARTIST_GALLERY_CACHE_PREFIX = "lastmonth-artist-gallery-v" + STORAGE_CACHE_VERSION + "-";
       var monthDataCache = new Map();
+      (function purgeMonthCaches() {   // apaga os meses guardados que passaram de 1 hora e os de versões antigas
+        try {
+          Object.keys(localStorage).forEach(function (k) {
+            if (k.indexOf("lastmonth-rewind-v") !== 0) return;
+            if (k.indexOf(MONTH_CACHE_PREFIX) !== 0) { localStorage.removeItem(k); return; }
+            try { var c = JSON.parse(localStorage.getItem(k)); if (!c || !(Date.now() - Number(c.savedAt) < CURRENT_MONTH_CACHE_MAX_AGE_MS)) localStorage.removeItem(k); } catch (e) { localStorage.removeItem(k); }
+          });
+        } catch (e) { /* sem acesso ao armazenamento */ }
+      })();
 
       function storageGet(key) {
         try {
@@ -2861,15 +2871,7 @@
 
       function isFreshMonthCache(cached, range) {
         if (!cached || cached.version !== STORAGE_CACHE_VERSION) return false;
-        // Mês já encerrado: só vale se foi salvo DEPOIS que o mês acabou. Um salvamento feito com o
-        // mês ainda em andamento (ex.: dia 28) está incompleto: é descartado e o mês é buscado de novo.
-        if (!isCurrentSelectedMonth(range)) {
-          var closedSavedAt = Number(cached.savedAt);
-          return Number.isFinite(closedSavedAt) && closedSavedAt >= (range.to + 1) * 1000;
-        }
-
-        // Para o mês corrente, o cache só é reutilizado por 1 hora.
-        // Se não houver timestamp (por exemplo, cache antigo), trata como expirado.
+        // Qualquer mês só é reutilizado por 1 hora. Sem timestamp (cache antigo), conta como expirado.
         var savedAt = Number(cached.savedAt);
         return Number.isFinite(savedAt) && (Date.now() - savedAt) < CURRENT_MONTH_CACHE_MAX_AGE_MS;
       }
@@ -3565,6 +3567,7 @@
 
         if (Array.isArray(artist.images)) {
           bannerPhotoLoading = false;
+          kpPhoto(artist);
           renderArtistPicker();
           renderPhotoGrid();
           renderBanner();
@@ -3587,6 +3590,7 @@
 
         bannerPhotoLoading = false;
         bannerPhotoIndex = 0;
+        kpPhoto(artist);
         renderArtistPicker();
         renderPhotoGrid();
         renderBanner();
@@ -3752,12 +3756,65 @@
         renderPhotoGrid();
         renderBanner();
 
+        kpUser = String(userName || ""); kpMonth = (range && range.label) || ""; kpLast = "";
+        var kpSnap = window.HCKeep ? HCKeep.get("card|" + kpUser + "|" + kpMonth) : null;
+        var firstArtist = 0;
+        kpPending = null;
+        if (kpSnap) {
+          var ai = bannerArtistCandidates.findIndex(function (a) { return a.name === kpSnap.artist; });
+          if (ai >= 0) { firstArtist = ai; kpPending = kpSnap; }
+          kpRestoreRest(kpSnap);
+        }
         if (bannerArtistCandidates.length) {
-          selectArtist(0);
+          selectArtist(firstArtist);
         }
 
         return true;
       }
+
+      /* ===== Escolhas do card guardadas por 1 hora (pra um recarregar sem querer não perder nada) ===== */
+      var kpUser = "", kpMonth = "", kpLast = "", kpPending = null;
+      function kpPhoto(artist) {   // foto escolhida do artista (as fotos chegam depois, por isso é aqui)
+        if (!kpPending || !artist || kpPending.artist !== artist.name) return;
+        var ix = (artist.images || []).indexOf(kpPending.photo);
+        if (ix > 0) bannerPhotoIndex = ix;
+        kpPending = null;
+      }
+      function kpRestoreRest(sn) {   // faixas, enquadramento, tamanhos e cores
+        try {
+          if (Array.isArray(sn.tracks)) {
+            trackSlotIndices = trackSlotIndices.map(function (def, slot) {
+              var k = sn.tracks[slot]; if (!k) return def;
+              var ix = topTracksRef.findIndex(function (t) { return t.artist + "\u0001" + t.name === k; });
+              return ix >= 0 ? ix : def;
+            });
+            renderTrackSlots();
+          }
+          if (Array.isArray(sn.pos)) { bannerPositions.clear(); sn.pos.forEach(function (p) { if (p && p[1]) bannerPositions.set(p[0], p[1]); }); }
+          if (sn.h) applyBannerHeight(sn.h);
+          if (sn.f) applyTrackFontSize(sn.f);
+          if (sn.g != null) applyBannerGradientStrength(sn.g);
+          if (Array.isArray(sn.c) && sn.c.length >= 4 && sn.c.every(Boolean)) applyTheme(sn.c[0], sn.c[1], sn.c[2], sn.c[3], false);
+        } catch (e) { /* guardado estragado: ignora */ }
+      }
+      function kpCapture() {
+        if (!window.HCKeep || !kpUser || !topTracksRef.length) return;
+        var art = currentArtistEntry(), cs = getComputedStyle(document.documentElement);
+        var snap = {
+          artist: art ? art.name : "", photo: (art && art.images && art.images[bannerPhotoIndex]) || "",
+          tracks: trackSlotIndices.map(function (i) { var t = topTracksRef[i]; return t ? t.artist + "\u0001" + t.name : ""; }),
+          pos: Array.from(bannerPositions.entries()).slice(-30),
+          h: bannerHeight, f: trackFontSize, g: bannerGradientStrength,
+          c: COLOR_VARS.map(function (v) { return cs.getPropertyValue(v).trim(); }),
+          mv: els.monthSelect ? els.monthSelect.value : ""
+        };
+        var j = JSON.stringify(snap); if (j === kpLast) return; kpLast = j;
+        HCKeep.put("card|" + kpUser + "|" + kpMonth, snap);
+        HCKeep.put("month|" + kpUser, snap.mv);   // o mês que estava aberto: ao abrir o save de novo, volta nele
+      }
+      setInterval(kpCapture, 2000);
+      window.addEventListener("pagehide", kpCapture);
+      document.addEventListener("visibilitychange", function () { if (document.hidden) kpCapture(); });
 
       // Busca os dados completos de UM mês (nomes e contagens do Last.fm + duração pelo MusicBrainz).
       // Usado pelo card em primeiro plano e pelo carregamento dos meses antigos em segundo plano.
@@ -4818,17 +4875,11 @@
             var t = document.createElement("span"); t.className = "lm-slot-tag"; t.textContent = "SAVE " + (i + 1);
             var main = document.createElement("div"); main.className = "lm-slot-main";
             var nickEl = document.createElement("div"); nickEl.className = "lm-slot-nick"; nickEl.textContent = deleteMode ? "Apagar " + s.nick + "?" : s.nick;
-            var sub = document.createElement("div"); sub.className = "lm-slot-sub"; sub.textContent = fmtNum(s.total) + " scrobbles salvos" + (s.at ? " · " + fmtDate(s.at) : "");
+            var sub = document.createElement("div"); sub.className = "lm-slot-sub"; sub.textContent = fmtNum(s.total) + " scrobbles" + (s.at ? " · " + fmtDate(s.at) : "");
             var hinf = window.HCI && HCI.info(s.nick);
             if (hinf) sub.textContent += " · " + "ListenBrainz";
             main.appendChild(nickEl); main.appendChild(sub);
             el.appendChild(t); el.appendChild(main);
-            if (hinf && !deleteMode) {
-              var up = document.createElement("button"); up.type = "button"; up.className = "lm-slot-up"; up.textContent = "\u21bb";
-              up.title = "Atualizar: revisa o que já está salvo (datas) e puxa só o que há de novo";
-              up.addEventListener("click", function (ev) { ev.stopPropagation(); if (!busy) openConnect(i, s.nick); });
-              el.appendChild(up);
-            }
           } else {
             el.textContent = "+ Novo save";
           }
@@ -4881,35 +4932,35 @@
         editing = i; setSlotStatus("", false); renderSlots();
       }
 
-      function startLoad(i, nick) {
+      async function startLoad(i, nick) {
         activeSlot = i; pendingNick = nick; editing = -1; busy = true;
         if (window.lmCard) window.lmCard.stopBackfill();   // outro usuário: não deixa o carregamento anterior seguir
         setSlotStatus("Buscando " + nick + "…", false);
         renderSlots();
-        /* Sempre abre o mês atual (é o único que muda); os anteriores vêm do que está salvo. */
+        if (window.HCI && !HCI.fresh(nick)) {   // o save guarda só o nome: puxa tudo do ListenBrainz (se já puxou há menos de 1 h, usa o que está na memória)
+          try { await HCI.connectUser(nick, function (t) { setSlotStatus(t, false); }); setSlotStatus("", false); }
+          catch (e) { busy = false; setSlotStatus(e.message, true); renderSlots(); return; }
+        }
+        /* Abre no mês atual (ou no que estava aberto, se foi há menos de 1 h). */
         var nowD = new Date();
         if (introMonth) introMonth.value = nowD.getFullYear() + "-" + nowD.getMonth();
+        var lastMv = window.HCKeep ? HCKeep.get("month|" + nick) : null;   // se recarregou sem querer (menos de 1 h), volta no mês que estava aberto
+        if (introMonth && lastMv && Array.prototype.some.call(introMonth.options || [], function (o) { return o.value === lastMv; })) introMonth.value = lastMv;
         if (introInput) introInput.value = nick;
         dismiss();
       }
 
+      function slotTotal(nick) {
+        var inf = window.HCI && HCI.info(nick);
+        return inf ? inf.total : (window.lmCard ? window.lmCard.savedScrobbles(nick) : 0);
+      }
       function onLoaded() {
         busy = false;
         if (activeSlot < 0 || !pendingNick) return;
         var nick = pendingNick, idx = activeSlot;
-        slots[idx] = { nick: nick, total: window.lmCard ? window.lmCard.savedScrobbles(nick) : 0, at: Date.now() };
+        slots[idx] = { nick: nick, total: slotTotal(nick), at: Date.now() };
         saveSlots(); renderSlots();
         if (window.HCI && HCI.warmTracks) HCI.warmTracks(nick).catch(function () {});   // 3 músicas de cada mês, de fundo
-        if (!window.lmCard) return;
-        window.lmCard.backfill(nick, function (p) {
-          var cur = slots[idx];
-          if (cur && cur.nick === nick) { cur.total = window.lmCard.savedScrobbles(nick); saveSlots(); }
-          if (!backfillEl) return;
-          if (p.finished) { backfillEl.classList.remove("is-visible"); renderSlots(); return; }
-          backfillEl.textContent = p.stopped ? "Meses antigos pausados: " + p.text : "Carregando meses anteriores… " + p.done + "/" + p.total;
-          backfillEl.classList.add("is-visible");
-          renderSlots();
-        });
       }
 
       function showSlots() {

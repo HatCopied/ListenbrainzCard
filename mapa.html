@@ -697,7 +697,7 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
   <div class="row"><button id="cyes" class="danger">Zerar tudo</button><button id="cno">Cancelar</button></div></div></div>
 <script src="/vendor/d3.min.js"></script>
 <script src="/vendor/topojson-client.min.js"></script>
-<script src="/vendor/hc-import.js?v=167"></script>
+<script src="/vendor/hc-import.js?v=168"></script>
 <script>
 (function () {
   "use strict";
@@ -735,7 +735,7 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
   function setStatus(t, err) { var s = $("status"); s.textContent = t || ""; s.title = t || ""; s.className = err ? "err" : ""; }
   function flag(a2) { return '<img class="fl" src="https://flagcdn.com/w40/' + a2.toLowerCase() + '.png" alt="" onerror="this.remove()">'; }
 
-  /* ---------- Dados: só o que está salvo (ListenBrainz, via token) ---------- */
+  /* ---------- Dados: lidos do ListenBrainz a cada "Gerar" (ficam só na memória/1 hora, nada é guardado pra sempre) ---------- */
   async function lfmTopFetch(qs) {
     var imp = window.HCI && HCI.top(qs); if (imp) return imp;
     return { ok: true, status: 200, json: function () { return Promise.resolve({ rows: [], more: false, note: "no-save" }); } };
@@ -1474,9 +1474,15 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
     var name = $("user").value.trim();
     if (!name) { setStatus("Digite um usuário do ListenBrainz.", true); return; }
     var token = ++runToken; user = name;
-    $("go").disabled = true; setStatus("Lendo seus dados salvos…");
+    $("go").disabled = true; setStatus("Buscando " + name + " no ListenBrainz…");
     resetMap();
     try {
+      // sempre confere tudo de novo no ListenBrainz (é rápido): o mapa não guarda escutas, só as fotos que você pôs e os ajustes
+      if (window.HCI) {
+        try { await HCI.connectUser(name, function (t) { if (token === runToken) setStatus(t); }); }
+        catch (e) { if (token === runToken) setStatus(e.message || "Não consegui ler o ListenBrainz.", true); return; }
+        if (token !== runToken) return;
+      }
       var period = $("period").value;
       // artistas: até 20 páginas de 50 (1000 artistas). O servidor espera uns 2 s entre páginas pra não ser bloqueado.
       var raw = await fetchTop("artists", name, period, token, 20, function (n) { setStatus("Lendo seus artistas salvos… " + n); });

@@ -892,7 +892,14 @@
     KEEP_KEYS.forEach(function (n) { k[n] = S[n]; });
     KEEP = k;
   }
+  function keepName() { return "share|" + (S ? S.user : ""); }
+  function keepPersist() {   // guarda por 1 hora (o arquivo de música inteira não: só o resto)
+    if (!S || S.closed || !window.HCKeep) return;
+    try { keepSave(); var c = Object.assign({}, KEEP); c.local = null; HCKeep.put(keepName(), c); } catch (e) { /* ok */ }
+  }
+  setInterval(keepPersist, 2000);
   function keepLoad() {
+    if ((!KEEP || KEEP.user !== S.user) && window.HCKeep) { var rk = HCKeep.get(keepName()); if (rk && rk.user === S.user) KEEP = rk; }
     var k = KEEP; if (!k || k.user !== S.user) return;
     KEEP_KEYS.forEach(function (n) { S[n] = k[n]; });
     if (k.picked) { S.pickedSong = k.picked; if (k.info) S.info[tkey(k.picked)] = k.info; return; }
@@ -934,7 +941,7 @@
   }
   function close() {
     if (!S) return;
-    keepSave();
+    keepSave(); keepPersist();
     S.closed = true; stopClip(true); apStop(); try { if (AP.ac) AP.ac.close(); } catch (e) { /* ok */ } AP.ac = null; AP.buf = null; AP.key = "";
     if (S.ov && S.ov.parentNode) S.ov.parentNode.removeChild(S.ov);
     (S.mounted || []).forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
