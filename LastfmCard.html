@@ -25,7 +25,7 @@
   })();
   </script>
   <link rel="stylesheet" href="/fonts.css" />
-  <link rel="stylesheet" href="/vendor/hc-mobile.css?v=197" />
+  <link rel="stylesheet" href="/vendor/hc-mobile.css?v=198" />
   <script>
   // Carrega os 5 pesos da Inter já na abertura: o vídeo/animado desenha em <canvas>, que não espera a fonte sozinho.
   (function () { try { ["300", "600", "700", "800", "900"].forEach(function (w) { document.fonts.load(w + " 16px Inter"); }); } catch (e) { /* ok */ } })();
@@ -2057,7 +2057,7 @@
       </div>
       <div class="lm-slots" id="lm-slots"></div>
       <div class="lm-saves-status" id="lm-saves-status"></div>
-      <button type="button" class="hc-m-toggle" id="hc-m-toggle">📱 Versão celular (testar aqui)</button>
+      <a class="hc-m-toggle" id="hc-m-toggle" href="/mapa">🗺️ Abrir o mapa (só no computador)</a>
     </div>
 
     <!-- Formulário antigo: continua aqui só pra reaproveitar a lógica de busca (fica oculto) -->
@@ -2094,7 +2094,7 @@
   <script src="/vendor/hc-import.js?v=168"></script>
   <script src="/vendor/hc-share.js?v=193"></script>
   <script src="/vendor/hc-mp4.js?v=193"></script>
-  <script src="/vendor/hc-anim.js?v=212"></script>
+  <script src="/vendor/hc-anim.js?v=214"></script>
   <script>
     (function () {
       // A API key do Last.fm é a do PRÓPRIO usuário que estiver usando o
@@ -5122,6 +5122,6 @@
       }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
     })();
   </script>
-  <script src="/vendor/hc-mobile.js?v=197"></script>
+  <script src="/vendor/hc-mobile.js?v=199"></script>
 </body>
 </html>

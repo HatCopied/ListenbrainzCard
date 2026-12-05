@@ -835,6 +835,7 @@ function trEngine(ac, master, nodes, k, tune, roll) {
     pl = pl || plan();
     var cw = cx.canvas.width, ch = cx.canvas.height, s = cw / W, si = segAt(pl, t), seg = pl.segs[si], tl = Math.max(0, t - seg.start);
     cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cw, ch);
+    cx.fillStyle = "#0a0a0c"; cx.fillRect(0, 0, cw, ch);   // quadro sempre opaco: sem isso a última fileira de pixels podia ficar transparente e deixar ver a cor do fundo da página (a "linha vazando" embaixo)
     if (si > 0 && tl < seg.wipe && trFull(trKind())) { if (trKind() === "roll") drawRoll(cx, pl, si, tl); else drawTrans(cx, pl, si, tl, trKind()); return; }
     if (si === 0 && tl < seg.wipe) { if (opKind() === "roll") drawRoll(cx, pl, 0, tl); else drawTrans(cx, pl, 0, tl, opKind()); return; }   // a abertura do vídeo (na Roleta, a roleta já gira até o 3º)
     cx.save(); cx.scale(s, s);
@@ -1916,6 +1917,11 @@ function trEngine(ac, master, nodes, k, tune, roll) {
   }
 
   /* fotos de cada artista da abertura: um bloco por posição (o card se edita na aba Card) */
+  function phImg(key, u) {   // a mesma <img> (já carregada e decodificada) volta pra galeria quando ela é refeita: não pisca nem baixa de novo
+    var c = S.phImgs || (S.phImgs = {}), im = c[key];
+    if (!im) { im = el("img", { src: "/img?u=" + enc(u), alt: "", loading: "lazy" }); c[key] = im; }
+    return im;
+  }
   function renderPhotos() {
     var $ = S.$, sig = S.artists.map(function (a) { return a.name + a.photos.length + a.albums.length + a.sel.join("") + a.loading + Object.keys(a.adj).length; }).join("|") + nOpen() + S.set.tpl;
     if (sig === S.photoSig) return; S.photoSig = sig;
@@ -1940,7 +1946,7 @@ function trEngine(ac, master, nodes, k, tune, roll) {
           else if (fr && a.sel.length >= mx) { setStatus("Esse template usa 2 fotos (meio e fundo). Toque numa foto marcada pra tirar e depois escolha outra.", true); return; }
           else { if (a.sel.length >= mx) a.sel.shift(); a.sel.push(u); }
           lsSet(STORE_SEL + U.norm(a.name), a.sel); S.photoSig = ""; refresh(); showScene(artAt(idx));
-        } }, [el("img", { src: "/img?u=" + enc(u), alt: "", loading: "lazy" }), el("i", { text: sp >= 0 ? (fr && sp > 1 ? "–" : String(sp + 1)) : "" })]);
+        } }, [phImg(a.name + "|" + u, u), el("i", { text: sp >= 0 ? (fr && sp > 1 ? "–" : String(sp + 1)) : "" })]);
         grid.appendChild(b);
       });
       var blk = el("div", { class: "hca-blk hca-s" + idx }, [head, grid]);
@@ -2100,7 +2106,7 @@ function trEngine(ac, master, nodes, k, tune, roll) {
     if (S.tab === "import") renderImport(); else impStop();
     $.fxBtns.forEach(function (b, i) { b.classList.toggle("on", FX_MODES[i][0] === S.set.mode); b.disabled = busy; });
     $.trBtns.forEach(function (b, i) { b.classList.toggle("on", TRANS[i][0] === trKind()); b.disabled = busy; });
-    $.trHint.textContent = TRANS.filter(function (m) { return m[0] === trKind(); })[0][2] + "  [módulo v212]";
+    $.trHint.textContent = TRANS.filter(function (m) { return m[0] === trKind(); })[0][2] + "  [módulo v214]";
     $.fxK.value = S.set.fxk; $.fxK.disabled = busy || S.set.mode === "off"; $.fxKW.style.opacity = S.set.mode === "off" ? 0.35 : 1;
     $.fxHint.textContent = FX_MODES.filter(function (m) { return m[0] === S.set.mode; })[0][2] + (S.set.mode === "off" ? "" : " Vale na prévia e no vídeo gravado.");
     var ar = slotArtist(cur);

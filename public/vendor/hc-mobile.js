@@ -13,11 +13,7 @@
 
   /* ---------- botão da tela de saves + saída da moldura ---------- */
   function setForce(v) { lsSet(KEY_FORCE, v ? "1" : "0"); location.reload(); }
-  var tg = $("#hc-m-toggle");
-  if (tg) {
-    tg.textContent = on ? "💻 Voltar ao modo computador" : "📱 Versão celular (testar aqui)";
-    tg.addEventListener("click", function () { setForce(!on); });
-  }
+  /* (o botão da tela de saves agora é só um link pro mapa: não liga mais o modo celular) */
   if (on && sim) {
     var ex = mk("button", "hc-m-exit"); ex.type = "button"; ex.textContent = "✕ Sair do modo celular";
     ex.addEventListener("click", function () { setForce(false); });
@@ -34,6 +30,8 @@
 
   var pw = $(".page-wrapper"), panel = $("#control-panel"), stage = $("#video-stage");
   var raf = 0;
+  var lastVar = {};
+  function setVar(name, val) { if (lastVar[name] === val) return; lastVar[name] = val; H.style.setProperty(name, val); }   // só escreve a variável CSS se mudou (evita refazer o layout à toa e tremer)
   function later(fn) { return function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; fn(); }); }; }
 
   /* ---------- prévia do card: encolhe pra caber na área que sobra ---------- */
@@ -43,9 +41,9 @@
     var cw = col.clientWidth, ch = col.clientHeight - (hdr ? hdr.offsetHeight : 0), nh = c.offsetHeight;
     if (!nh || cw < 80 || ch < 60) return;
     var s = Math.max(0.12, Math.min((cw - 20) / 420, (ch - 18) / nh, 1));
-    H.style.setProperty("--hc-fit-s", s.toFixed(4));
-    H.style.setProperty("--hc-fit-w", Math.round(420 * s) + "px");
-    H.style.setProperty("--hc-fit-h", Math.round(nh * s) + "px");
+    setVar("--hc-fit-s", s.toFixed(4));
+    setVar("--hc-fit-w", Math.round(420 * s) + "px");
+    setVar("--hc-fit-h", Math.round(nh * s) + "px");
   }
 
   /* ---------- prévia do vídeo/animado: o quadro cabe na área, com os botões ao lado ---------- */
@@ -57,9 +55,10 @@
     var rw = rail ? rail.offsetWidth + 8 : 0, ratio = cv.height / cv.width;
     if (w < 60 || h < 60) return;
     var cwid = Math.max(40, Math.min(w - rw, h / ratio)), chei = cwid * ratio;
-    cv.style.setProperty("width", Math.round(cwid) + "px", "important");
-    cv.style.setProperty("height", Math.round(chei) + "px", "important");
-    if (st) st.style.setProperty("height", Math.round(Math.min(h, chei)) + "px");
+    var vw = Math.round(cwid) + "px", vh = Math.round(chei) + "px", sh = Math.round(Math.min(h, chei)) + "px";
+    if (cv.style.getPropertyValue("width") !== vw) cv.style.setProperty("width", vw, "important");
+    if (cv.style.getPropertyValue("height") !== vh) cv.style.setProperty("height", vh, "important");
+    if (st && st.style.getPropertyValue("height") !== sh) st.style.setProperty("height", sh);
   }
   var refit = later(function () { fitCard(); fitVideo(); });
   if (window.ResizeObserver) {
@@ -85,7 +84,7 @@
     if (st === "high") return Math.round(Math.max(low + 60, t * 0.72));
     return Math.round(Math.max(low + 40, t * 0.52));
   }
-  function applySheet() { H.style.setProperty("--hc-sheet-h", sheetPx(sheetState) + "px"); refit(); }
+  function applySheet() { setVar("--hc-sheet-h", sheetPx(sheetState) + "px"); refit(); }
   if (panel) {
     handle = mk("div", "hc-m-handle"); handle.setAttribute("role", "button"); handle.setAttribute("aria-label", "Ajustar a altura do painel");
     panel.insertBefore(handle, panel.firstChild);
@@ -100,7 +99,7 @@
       var dy = e.clientY - d.y; if (Math.abs(dy) > 5) d.moved = true;
       if (!d.moved) return;
       var lo = sheetPx("low"), hi = sheetPx("high"), h = Math.max(lo, Math.min(hi, d.h - dy));
-      H.style.setProperty("--hc-sheet-h", Math.round(h) + "px"); refit();
+      setVar("--hc-sheet-h", Math.round(h) + "px"); refit();
     });
     function end() {
       if (!d) return; var was = d; d = null; H.classList.remove("hc-m-drag");
@@ -121,8 +120,8 @@
     var vv = window.visualViewport, h = vv ? vv.height : window.innerHeight, w = vv ? vv.width : window.innerWidth;
     if (!sim) {
       // Altura REAL visível (sem a barra do navegador nem o teclado). O CSS já usa 100dvh; isto afina no iOS e com teclado.
-      H.style.setProperty("--hc-h", Math.round(h) + "px");
-      H.style.setProperty("--hc-top", Math.round(vv ? vv.offsetTop : 0) + "px");
+      setVar("--hc-h", Math.round(h) + "px");
+      setVar("--hc-top", Math.round(vv ? vv.offsetTop : 0) + "px");
     }
     if (Math.abs(w - baseW) > 60) { baseW = w; baseH = 0; }   // girou o aparelho
     baseH = Math.max(baseH, h);
