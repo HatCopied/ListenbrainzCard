@@ -548,12 +548,8 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
 <div id="bar">
   <a class="back" href="/">‹ Card</a>
   <input id="user" placeholder="usuário do ListenBrainz" autocomplete="off">
-  <select id="period">
-    <option value="overall">Sempre</option><option value="12month">12 meses</option><option value="6month">6 meses</option>
-    <option value="3month">3 meses</option><option value="1month">1 mês</option><option value="7day">7 dias</option>
-  </select>
+  <select id="period" hidden><option value="overall">Sempre</option></select>
   <button id="go" class="main">Gerar mapa</button>
-  <button id="lfmconn" type="button">Conectar ListenBrainz</button>
   <span id="status"></span>
 </div>
 
@@ -740,15 +736,9 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
     var imp = window.HCI && HCI.top(qs); if (imp) return imp;
     return { ok: true, status: 200, json: function () { return Promise.resolve({ rows: [], more: false, note: "no-save" }); } };
   }
-  (function () {
-    var b = document.getElementById("lfmconn"); if (!b) return;
-    b.textContent = "Conectar ListenBrainz";
-    b.title = "Conectar o ListenBrainz com o token e salvar o histórico neste navegador";
-    b.addEventListener("click", function () { if (window.HCI) HCI.openModal({}); });
-  })();
   if (window.HCI) HCI.defaults.onImported = function (n) { $("user").value = n; generate(); };   // dados novos importados: gera o mapa na hora
   var LFM_NOTES = {
-    "no-save": "Esse usuário não tem dados salvos. Clique em Conectar ListenBrainz e cole o token.",
+    "no-save": "Esse usuário não tem dados salvos. Abra o save dele no card e volte aqui.",
     "empty": "Nenhuma escuta encontrada nesse período."
   };
   // Pede as páginas (50 itens cada) em sequência. kind: "artists" | "tracks". onProgress(qtde) a cada página.
@@ -3144,7 +3134,7 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
       applySettings();
       buildCountryList(); applyLS(); $("bflag").checked = showFlags; syncFlagSub(); renderCont();
       var last = sget(LAST_STORE);
-      if (last) { $("user").value = last.user || ""; $("period").value = last.period || "overall"; if (last.user) generate(); }
+      if (last) { $("user").value = last.user || ""; $("period").value = "overall"; if (last.user) generate(); }
       else $("user").focus();
     })
     .catch(function () { setStatus("Não consegui carregar o mapa. Abra pelo servidor (npm start, depois /mapa).", true); });
