@@ -5,7 +5,7 @@
   "use strict";
   var PFX = "hatcharts-import-v1-", TOKEN_PFX = "hatcharts-lb-token-v1-", LAST_LB = "hatcharts-lb-last-user";
   var NMONTHS = 12;   // mês atual + 12 anteriores
-  var DATA_V = 2;     // v2: guarda o álbum e a capa que o ListenBrainz manda em cada escuta, e 1000 músicas por mês (antes 400)
+  var DATA_V = 3;     // v3: guarda também o MBID do artista (pro mapa achar o país direto no MusicBrainz); v2: álbum/capa de cada escuta e 1000 músicas por mês
   var TRK_MAX = 1000;
   var LB = "https://api.listenbrainz.org/1";
   var MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -103,6 +103,7 @@
         var name = kind === "tracks" ? x[1] : x[0], artist = kind === "tracks" ? x[0] : "", plays = kind === "tracks" ? x[2] : x[1], ms = kind === "tracks" ? (x[3] || 0) : 0;
         var id = (artist + "\u0001" + name).toLowerCase(), e = acc[id];
         if (!e) { e = acc[id] = { name: name, plays: 0 }; if (kind === "tracks") { e.artist = artist; e.ms = 0; } rows.push(e); }
+        if (kind !== "tracks" && x[2] && !e.mbid) e.mbid = x[2];
         e.plays += plays; if (ms > e.ms) e.ms = ms;
       });
     });
@@ -132,7 +133,7 @@
     var months = monthList(NMONTHS).filter(function (m) { return need[m.key]; });
     if (!months.length) return { months: {}, listens: 0, withMs: 0 };
     var startTs = Math.floor(Math.min.apply(null, months.map(function (m) { return m.start; })) / 1000);
-    months.forEach(function (m) { got[m.key] = { sc: 0, art: {}, trk: {} }; });
+    months.forEach(function (m) { got[m.key] = { sc: 0, art: {}, mb: {}, trk: {} }; });
     var maxTs = 0, pages = 0, listens = 0, withMs = 0;
     for (;;) {
       var r = await lbFetch("/user/" + encodeURIComponent(user) + "/listens?count=1000" + (maxTs ? "&max_ts=" + maxTs : ""), token);
@@ -151,6 +152,9 @@
         var an = tm.artist_name, id = (an + "\u0001" + tm.track_name).toLowerCase();
         g.sc++; listens++; if (ms) withMs++;
         g.art[an] = (g.art[an] || 0) + 1;
+        // MBID do artista: só vale quando o ListenBrainz achou UM artista só (em "A & B" vêm 2 e o país seria do primeiro)
+        var am = (tm.mbid_mapping && tm.mbid_mapping.artist_mbids) || inf.artist_mbids;
+        if (am && am.length === 1 && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(am[0]) && !g.mb[an]) g.mb[an] = String(am[0]).toLowerCase();
         var t = g.trk[id] || (g.trk[id] = { a: an, n: tm.track_name, c: 0, ms: 0, al: {} });
         t.c++; if (ms > t.ms) t.ms = ms;
         var mp = tm.mbid_mapping || {}, alName = String(tm.release_name || "").trim();
@@ -169,7 +173,7 @@
     Object.keys(got).forEach(function (k) {
       var g = got[k];
       var table = [], seen = {};
-      out[k] = finishMonth(Object.keys(g.art).map(function (n) { return [n, g.art[n]]; }),
+      out[k] = finishMonth(Object.keys(g.art).map(function (n) { return g.mb[n] ? [n, g.art[n], g.mb[n]] : [n, g.art[n]]; }),
         Object.keys(g.trk).map(function (i) {
           var t = g.trk[i], best = "", bn = 0, idx = -1;
           Object.keys(t.al).forEach(function (ak) { if (t.al[ak] > bn) { bn = t.al[ak]; best = ak; } });

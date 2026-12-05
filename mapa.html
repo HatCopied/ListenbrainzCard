@@ -1478,7 +1478,7 @@ html.light #dlmenu .dqd{background:rgba(0,0,0,.2)}
       var raw = await fetchTop("artists", name, period, token, 20, function (n) { setStatus("Lendo seus artistas salvos… " + n); });
       if (token !== runToken) return;
       var seenA = {};
-      artists = raw.map(function (a) { return { name: a.name, mbid: "", plays: Number(a.plays) || 0 }; })
+      artists = raw.map(function (a) { return { name: a.name, mbid: a.mbid || "", plays: Number(a.plays) || 0 }; })
         .filter(function (a) { var k = a.name.toLowerCase(); if (seenA[k]) return false; seenA[k] = 1; return true; });
       tracks = [];
       if (!artists.length) { setStatus("Nenhuma atividade encontrada para " + name + " nesse período.", true); return; }
