@@ -47,8 +47,7 @@ RUN fc-cache -f -v
 
 WORKDIR /app
 
-# .puppeteerrc.cjs antes do npm ci: o Puppeteer lê ele ao baixar o Chromium
-COPY package*.json .puppeteerrc.cjs ./
+COPY package*.json ./
 RUN npm ci
 
 COPY server.js lfm-launch.js LastfmCard.html mapa.html fonts.css ./
