@@ -759,7 +759,16 @@ function trEngine(ac, master, nodes, k, tune, roll) {
     /* banner: entra grande, assenta e depois vai chegando bem devagar */
     var ent = easeOut(clamp(tc / 0.9, 0, 1)), bi = got(sn.banner.img), bh = sn.banner.h;
     x.save(); x.beginPath(); x.rect(0, 0, sn.w, bh); x.clip();
-    if (bi) {
+    var pts = sn.banner.parts;
+    if (pts && pts.length && pts.every(function (q) { return got(q.u); })) {
+      /* Moderno: cada foto chega do lado girando um pouquinho e assenta (a de trás primeiro, a da frente logo depois, girando pro outro lado) */
+      pts.forEach(function (q, k) {
+        var e = easeOut(clamp((tc - 0.05 - 0.22 * k) / 0.85, 0, 1)), px = q.cx * sn.w, py = q.cy * bh;
+        x.save(); x.globalAlpha = clamp((tc - 0.22 * k) / 0.3, 0, 1);
+        x.translate(px + (1 - e) * sn.w * 0.55, py); x.rotate((1 - e) * (k ? -0.16 : 0.16)); x.translate(-px, -py);
+        x.drawImage(got(q.u), 0, 0, sn.w, bh); x.restore();
+      });
+    } else if (bi) {
       var z = 1 + 0.14 * (1 - ent), drift = 0;   // depois que assenta, o banner fica parado, igual ao card normal
       x.globalAlpha = clamp(tc / 0.35, 0, 1);
       drawCover(x, bi, 0, 0, sn.w, bh, z, clamp(sn.banner.px + drift, 0, 1), clamp(sn.banner.py - drift, 0, 1));
@@ -801,10 +810,20 @@ function trEngine(ac, master, nodes, k, tune, roll) {
     if (sn.miniBox) boxed(sn.miniBox, sn.mini, 0.34, true, sn.miniLabel);
     sn.heads.forEach(function (h, i) { var a = ap(0.55 + i * 0.08); text(h, h.text, a, 0, (1 - a) * 10); });
     sn.items.forEach(function (it, i) {
-      var a = ap(0.65 + (it.row * 0.09) + it.col * 0.04, 0.45);
-      x.save(); x.font = it.weight + " " + it.size + "px " + it.family; setLS(x, it.ls);
-      var s = ellipsize(x, it.text, it.maxW); x.restore();
-      text(it, s, a, (1 - a) * -10, (1 - a) * 14);
+      var a = ap(0.65 + (it.row * 0.09) + it.col * 0.04, 0.45), dx = (1 - a) * -10, dy = (1 - a) * 14;
+      var lines = it.lines || [{ text: it.text, x: it.x, y: it.y, one: true }];
+      lines.forEach(function (ln) {
+        var s = ln.text;
+        if (ln.one) { x.save(); x.font = it.weight + " " + it.size + "px " + it.family; setLS(x, it.ls); s = ellipsize(x, it.text, it.maxW); x.restore(); }
+        text({ x: ln.x, y: ln.y, w: it.w, weight: it.weight, size: it.size, family: it.family, ls: it.ls, color: it.color }, s, a, dx, dy);
+      });
+      if (it.num) {   // o número da posição (1 a 5), na cor de destaque, um pouco acima da linha de base como no card
+        var ln0 = lines[0], nm = it.num;
+        x.save(); x.font = it.weight + " " + it.size + "px " + it.family; setLS(x, it.ls); var asc0 = x.measureText("Hg").fontBoundingBoxAscent || it.size * 0.9; x.restore();
+        x.save(); x.globalAlpha = a; x.font = nm.weight + " " + nm.size + "px " + it.family; setLS(x, 0); x.fillStyle = nm.color; x.textBaseline = "alphabetic"; x.textAlign = "left";
+        var nw = Math.max(nm.minW, x.measureText(nm.text).width);
+        x.fillText(nm.text, ln0.x - nm.gap - nw + dx, ln0.y + asc0 - nm.lift + dy); x.restore();
+      }
     });
     var ft = sn.footer;
     if (ft) {
@@ -1012,6 +1031,7 @@ function trEngine(ac, master, nodes, k, tune, roll) {
     var list = [], sn = S.snap, pl = plan();
     for (var i = 0; i < nOpen(); i++) S.artists[i].sel.slice(0, MAX_STRIPS).forEach(function (u) { list.push(u); });
     if (sn.banner.img) list.push(sn.banner.img);
+    (sn.banner.parts || []).forEach(function (q) { list.push(q.u); });
     if (sn.footer && sn.footer.frogSrc) list.push(sn.footer.frogSrc);
     S.shown = pl.segs.length - 1;
     await Promise.all(list.map(imgFor));

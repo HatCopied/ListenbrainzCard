@@ -1863,16 +1863,18 @@
       <!-- MODO CARD -->
       <div class="mode-pane is-active" id="mode-pane-card">
         <div class="step-tabs" role="tablist">
-          <button type="button" class="step-tab is-active" data-tab="banner" role="tab">Banner</button>
-          <button type="button" class="step-tab" data-tab="galeria" role="tab">Galeria</button>
+          <button type="button" class="step-tab is-active" data-tab="galeria" role="tab">Galeria</button>
           <button type="button" class="step-tab" data-tab="cores" role="tab">Cores</button>
         </div>
 
         <div class="step-content-area">
 
-          <!-- BANNER -->
-          <div class="step-pane is-active" id="step-pane-banner" role="tabpanel">
-            <div class="search-panel-label">Banner do card</div>
+          <!-- GALERIA -->
+          <div class="step-pane is-active" id="step-pane-galeria" role="tabpanel">
+            <div class="gallery-header-row">
+              <div class="search-panel-label">Galeria do artista</div>
+              <button type="button" class="gallery-fetch-btn gallery-fetch-btn--compact" id="banner-gallery-fetch-btn" disabled>Buscar Mais</button>
+            </div>
             <div class="picker-row artist-picker">
               <button type="button" class="picker-nav-btn" id="banner-artist-prev" title="Artista anterior" disabled>‹</button>
               <div class="picker-info">
@@ -1880,80 +1882,6 @@
                 <div class="picker-info-sub" id="banner-artist-sub">Busque um usuário</div>
               </div>
               <button type="button" class="picker-nav-btn" id="banner-artist-next" title="Próximo artista" disabled>›</button>
-            </div>
-
-            <div class="banner-position-box">
-              <div class="banner-position-title">
-                <span>Posição da foto</span>
-                <button type="button" class="banner-position-reset" id="banner-pos-reset">Centralizar</button>
-              </div>
-              <div class="banner-position-slider-row">
-                <span>X</span>
-                <input type="range" id="banner-pos-x" min="0" max="100" value="50" />
-              </div>
-              <div class="banner-position-slider-row">
-                <span>Y</span>
-                <input type="range" id="banner-pos-y" min="0" max="100" value="50" />
-              </div>
-            </div>
-
-      <div class="size-controls-box">
-        <div class="size-controls-title">Tamanho</div>
-
-        <!-- Vista com os 3 valores grandes -->
-        <div class="size-controls-view size-controls-view--list is-active" id="size-view-list">
-          <div class="size-controls-grid">
-            <div class="size-control-row" data-size-control="font">
-              <span class="size-control-label">Fonte</span>
-              <div class="size-control-display">
-                <span class="size-control-value" id="track-font-size-value">19px</span>
-                <button type="button" class="size-edit-btn" id="track-font-size-edit" aria-label="Editar tamanho da fonte">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <div class="size-control-row" data-size-control="banner">
-              <span class="size-control-label">Banner</span>
-              <div class="size-control-display">
-                <span class="size-control-value" id="banner-height-value">512px</span>
-                <button type="button" class="size-edit-btn" id="banner-height-edit" aria-label="Editar tamanho do banner">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-              </div>
-            </div>
-
-            <div class="size-control-row" data-size-control="gradient">
-              <span class="size-control-label">Degradê</span>
-              <div class="size-control-display">
-                <span class="size-control-value" id="banner-gradient-value">100%</span>
-                <button type="button" class="size-edit-btn" id="banner-gradient-edit" aria-label="Editar degradê">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Vista de edição: um controle só, com slider grande e botão de voltar -->
-        <div class="size-controls-view size-controls-view--edit" id="size-view-edit">
-          <div class="size-edit-header">
-            <button type="button" class="size-back-btn" id="size-edit-back" aria-label="Voltar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-            </button>
-            <span class="size-edit-name" id="size-edit-name">Fonte</span>
-          </div>
-          <div class="size-edit-value" id="size-edit-value">19px</div>
-          <input type="range" class="size-edit-slider" id="size-edit-slider" min="12" max="19" step="1" value="19" />
-        </div>
-      </div>
-          </div>
-
-          <!-- GALERIA -->
-          <div class="step-pane" id="step-pane-galeria" role="tabpanel">
-            <div class="gallery-header-row">
-              <div class="search-panel-label">Galeria do artista</div>
-              <button type="button" class="gallery-fetch-btn gallery-fetch-btn--compact" id="banner-gallery-fetch-btn" disabled>Buscar Mais</button>
             </div>
             <div class="banner-photo-grid" id="banner-photo-grid" hidden></div>
           </div>
@@ -2094,7 +2022,7 @@
   <script src="/vendor/hc-import.js?v=168"></script>
   <script src="/vendor/hc-share.js?v=193"></script>
   <script src="/vendor/hc-mp4.js?v=193"></script>
-  <script src="/vendor/hc-anim.js?v=214"></script>
+  <script src="/vendor/hc-anim.js?v=216"></script>
   <script>
     (function () {
       // A API key do Last.fm é a do PRÓPRIO usuário que estiver usando o
@@ -3370,8 +3298,10 @@
         var pos = getBannerPosition(image);
 
         var gradientFactor = bannerGradientStrength / 100;
-        var gradientTop = (0.2 * gradientFactor).toFixed(3);
-        var gradientBottom = (0.95 * gradientFactor).toFixed(3);
+        var look = window.HCTLook || {};
+        var gradientTop = ((look.gt != null ? look.gt : 0.2) * gradientFactor).toFixed(3);
+        var gradientBottom = ((look.gb != null ? look.gb : 0.95) * gradientFactor).toFixed(3);
+        if (look.url) { image = look.url; pos = { x: 50, y: 50 }; }
         els.banner.style.cssText =
           'background-image: linear-gradient(rgba(var(--color-fundo), ' + gradientTop + '), rgba(var(--color-fundo), ' + gradientBottom + ')), url("' +
           image +
@@ -4172,22 +4102,28 @@
           if (tight) { var rg = document.createRange(); rg.selectNodeContents(e); r = rg.getBoundingClientRect(); } else r = e.getBoundingClientRect();
           return { x: (r.left - cr.left) / z, y: (r.top - cr.top) / z, w: r.width / z, h: r.height / z };
         }
+        function TR(t, m) {   // text-transform do card (o Replay usa maiúscula só na 1ª letra de cada palavra)
+          if (m === "uppercase") return t.toUpperCase();
+          if (m === "lowercase") return t.toLowerCase();
+          if (m === "capitalize") return t.replace(/(^|[\s(\["“\-\/])(\S)/g, function (x, a, b) { return a + b.toUpperCase(); });
+          return t;
+        }
         function T(e) {
-          if (!e || !String(e.textContent).trim()) return null;
+          if (!e || !String(e.textContent).trim() || !e.getClientRects().length) return null;
           var cs = getComputedStyle(e), o = R(e, true), t = String(e.textContent).replace(/\s+/g, " ");
           if (e.id !== "previous-year-display") t = t.trim();   // o ano tem o espaço que o separa do mês
-          if (cs.textTransform === "uppercase") t = t.toUpperCase(); else if (cs.textTransform === "lowercase") t = t.toLowerCase();
+          o.tr = cs.textTransform; t = TR(t, cs.textTransform);
           o.text = t; o.size = parseFloat(cs.fontSize); o.weight = cs.fontWeight; o.family = cs.fontFamily; o.ls = parseFloat(cs.letterSpacing) || 0; o.color = cs.color;
           return o;
         }
-        function B(e) { if (!e) return null; var o = R(e, false); o.color = getComputedStyle(e).backgroundColor; return o; }
+        function B(e) { if (!e || !e.getClientRects().length) return null; var o = R(e, false); o.color = getComputedStyle(e).backgroundColor; return o; }
         function q(sel) { return card.querySelector(sel); }
-        var image = currentBannerImage(), pos = getBannerPosition(image), gf = bannerGradientStrength / 100;
+        var look = window.HCTLook || {}, image = look.url || currentBannerImage(), pos = look.url ? { x: 50, y: 50 } : getBannerPosition(image), gf = bannerGradientStrength / 100;
         var ft = q(".card-footer"), frog = q(".brand-frog");
         var snap = {
           w: card.offsetWidth, h: card.offsetHeight, bg: getComputedStyle(card).backgroundColor,
           family: getComputedStyle(card).fontFamily,
-          banner: { img: image, px: pos.x / 100, py: pos.y / 100, h: parseFloat(getComputedStyle(els.banner).height) || 512, gt: +(0.2 * gf).toFixed(3), gb: +(0.95 * gf).toFixed(3), fundo: cssTheme(els.banner).fundo },
+          banner: { parts: look.url && look.parts ? look.parts() : null, img: image, px: pos.x / 100, py: pos.y / 100, h: parseFloat(getComputedStyle(els.banner).height) || 512, gt: +((look.gt != null ? look.gt : 0.2) * gf).toFixed(3), gb: +((look.gb != null ? look.gb : 0.95) * gf).toFixed(3), fundo: cssTheme(els.banner).fundo },
           label: T(q("#metrics-label")),
           numBox: B(q(".scrobbles-box")), num: T(q("#primary-metric-value")),
           miniBox: B(q(".scrobbles-box-mini")), mini: T(q("#secondary-metric-value")), miniLabel: T(q(".scrobbles-mini-label")),
@@ -4197,7 +4133,26 @@
         ["#artists-list", "#tracks-list"].forEach(function (id, col) {
           Array.prototype.forEach.call(card.querySelectorAll(id + " .stat-item"), function (li, row) {
             var t = T(li); if (!t) return;
-            t.maxW = R(li, false).w; t.row = row; t.col = col; snap.items.push(t);
+            var lr = R(li, false); t.maxW = Math.max(10, lr.x + lr.w - t.x); t.row = row; t.col = col;
+            /* nomes que quebram em 2 linhas: guarda cada linha (texto e posição) pra animação desenhar igual ao card */
+            try {
+              var tn = li.firstChild;
+              if (tn && tn.nodeType === 3 && li.getClientRects().length) {
+                var raw = tn.nodeValue, re = /\S+/g, mt, lines = [], rg = document.createRange();
+                while ((mt = re.exec(raw))) {
+                  rg.setStart(tn, mt.index); rg.setEnd(tn, mt.index + mt[0].length);
+                  var wr = rg.getBoundingClientRect(), ly = (wr.top - cr.top) / z, lx = (wr.left - cr.left) / z, last = lines[lines.length - 1];
+                  if (last && Math.abs(last.y - ly) < 3) last.text += " " + mt[0]; else lines.push({ text: mt[0], x: lx, y: ly });
+                }
+                if (lines.length > 1) { lines.forEach(function (ln) { ln.text = TR(ln.text, t.tr); }); t.lines = lines; }
+              }
+            } catch (e) { /* uma linha só */ }
+            /* número da posição (1 a 5) que o Replay mostra antes do nome */
+            if (card.classList.contains("hcv-num")) {
+              var ps = getComputedStyle(li, "::before");
+              t.num = { text: String(row + 1), size: parseFloat(ps.fontSize) || t.size * 0.7, weight: ps.fontWeight || "900", color: ps.color || t.color, gap: parseFloat(ps.marginRight) || 8, minW: parseFloat(ps.minWidth) || 0, lift: parseFloat(ps.verticalAlign) || 0 };
+            }
+            snap.items.push(t);
           });
         });
         if (ft) {
@@ -4503,6 +4458,32 @@
           slotEls.nextBtn.addEventListener("click", function () { changeTrackSlot(slot, 1); });
         }
       });
+
+      // Ponte pro modelo "Estatísticas" e pro posicionar-arrastando (hc-tpl.js)
+      window.HCT = {
+        card: els.cardContainer,
+        cands: function () { return bannerArtistCandidates; },
+        refresh: renderBanner,
+        getImages: getArtistImages,
+        more: async function (artist) {   // "Buscar mais" dos blocos de foto: soma a galeria às fotos do artista
+          var extra = getPersistentArtistGallery(artist.name);
+          if (!extra) { extra = await fetchArtistGalleryPhotos(artist.name); savePersistentArtistGallery(artist.name, extra); }
+          var all = (artist.images || []).slice();
+          extra.forEach(function (u) { if (u && all.indexOf(u) < 0) all.push(u); });
+          artist.images = all;
+          renderPhotoGrid();
+        },
+        artistIndex: function () { return bannerArtistIndex; },   // Clássico (1 foto): o bloco 01 da aba Fotos escolhe o artista e a foto do banner
+        photoIndex: function () { return bannerPhotoIndex; },
+        selectArtist: function (i) { selectArtist(i); },
+        selectPhoto: function (i) { selectPhoto(i); },
+        grad: { min: MIN_BANNER_GRADIENT, max: MAX_BANNER_GRADIENT, get: function () { return bannerGradientStrength; }, set: applyBannerGradientStrength },
+        banner: {
+          url: currentBannerImage,
+          get: function () { return getBannerPosition(currentBannerImage()); },
+          set: function (x, y) { setBannerPosition(currentBannerImage(), x, y); renderBanner(); }
+        }
+      };
 
     })();
   </script>
@@ -5002,14 +4983,15 @@
       var retryTimer = null;
 
       // ---- abas do modo Card (Banner / Galeria / Cores / Download) ----
-      panel.querySelectorAll(".step-tab").forEach(function (tab) {
-        tab.addEventListener("click", function () {
-          panel.querySelectorAll(".step-tab").forEach(function (x) { x.classList.remove("is-active"); });
-          panel.querySelectorAll(".step-pane").forEach(function (x) { x.classList.remove("is-active"); });
-          tab.classList.add("is-active");
-          var pane = document.getElementById("step-pane-" + tab.dataset.tab);
-          if (pane) pane.classList.add("is-active");
-        });
+      // um ouvinte só no painel: vale também pras abas criadas depois (Modelo e Fotos, do hc-tpl.js)
+      panel.addEventListener("click", function (e) {
+        var tab = e.target.closest && e.target.closest(".step-tab");
+        if (!tab) return;
+        panel.querySelectorAll(".step-tab").forEach(function (x) { x.classList.remove("is-active"); });
+        panel.querySelectorAll(".step-pane").forEach(function (x) { x.classList.remove("is-active"); });
+        tab.classList.add("is-active");
+        var pane = document.getElementById("step-pane-" + tab.dataset.tab);
+        if (pane) pane.classList.add("is-active");
       });
 
       // ---- modo Vídeo: o mesmo desenho animado de antes, agora dentro da página ----
@@ -5119,9 +5101,9 @@
         if (!document.body.classList.contains("lm-state--revealed") && mode !== "card") {
           mode = "video"; setMode("card");
         }
-      }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
-    })();
+      }).observe(document.body, { attributes: true, attributeFilter: ["class"] });    })();
   </script>
+  <script src="/vendor/hc-tpl.js?v=29"></script>
   <script src="/vendor/hc-mobile.js?v=199"></script>
 </body>
 </html>

@@ -23,7 +23,7 @@ O Deezer (capa, álbum e trecho de áudio) agora tenta de novo sozinho quando re
 
 A troca Card / Vídeo / Animado fica na zona de controle, ao lado do card.
 
-- **Card**: abas Banner, Galeria e Cores.
+- **Card**: abas Templates, Fotos, Galeria e Cores (o seletor de artista fica na Galeria; "Posicionar foto e degradê" fica em Fotos).
 - **Vídeo**: abas Música, Templates e Cores. Em Templates você escolhe o desenho do vídeo (Disco, iPhone, Discord, Tela cheia, Notificação, Adesivo, Polaroid), cada miniatura já mostra a sua música; a escolha fica salva no navegador. Nos modelos novos a barra e os tempos andam junto com o trecho. A lista tem as mais ouvidas do mês escolhido e, embaixo, as de todos os tempos; a lupa busca qualquer música. A duração é 30 s (o botão alterna com 15 s) e o botão ▸ escolhe onde o trecho começa. O Deezer só entrega 30 s de cada música; pra escolher o começo na música inteira, carregue o arquivo dela. O desenho e a gravação acontecem no navegador (`public/vendor/hc-share.js`); deixe a aba aberta e visível enquanto grava.
 - **Animado**: o card do mês em vídeo (`public/vendor/hc-anim.js`). A abertura tem sempre os 3 artistas mais ouvidos, cada um por 4 s (o botão de segundos ao lado do vídeo anda 4 → 5 → 6 → 4), e depois o card parado mexendo de leve. Os botões ao lado do vídeo são Prévia, Gravar, Som (tudo) e Intro (liga/desliga só o som da abertura, o card continua com som). Na aba Música aparecem em cima as músicas escolhidas: 1º artista (amarelo), 2º (prata), 3º (bronze) e a do card (branco). Clique numa delas (ou no número em cima do vídeo) e troque pela lista ou pela lupa; por padrão cada artista usa a música mais tocada dele. A aba Tempo tem o card parado e onde a música do card começa.
 
