@@ -11,6 +11,9 @@
   var css = document.createElement("style");
   css.textContent = [
     /* painel */
+    ".hct-tpls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}",
+    ".hct-tp{display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:5px 5px 7px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:transparent;color:#fff;cursor:pointer;text-align:center;font:700 11px/1.2 Inter,sans-serif}",
+    ".hct-tp:hover{background:rgba(255,255,255,.07)}.hct-tp.on{border-color:rgb(var(--color-destaque));background:rgba(255,255,255,.09)}.hct-tp canvas{width:100%;height:auto;border-radius:8px;background:#111;display:block}",
     ".hct-seg{display:flex;flex-wrap:wrap;gap:8px}.hct-seg button{flex:1 1 30%;padding:12px 8px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#fff;font:600 14px Inter,sans-serif}",
     ".hct-seg button.on{background:rgb(var(--color-destaque));color:rgb(var(--color-fundo));border-color:transparent}",
     ".hct-btn{padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font:600 14px Inter,sans-serif}",
@@ -282,7 +285,42 @@
     });
     return outs || cv;
   }
+  /* ---------- prévias dos quadradinhos de template (Clássico, Moderno e Editar) ---------- */
+  var TW = 150, TH = Math.round(150 * 718 / 420), tsig = "", tt = 0;
+  function thumbs() { clearTimeout(tt); tt = setTimeout(drawThumbs, 280); }
+  function tri(n) { return "rgb(" + (getComputedStyle(card).getPropertyValue("--color-" + n) || "").trim() + ")"; }
+  function bars(g, x, y, w, list, col, a) { g.save(); g.globalAlpha = a; g.fillStyle = col; list.forEach(function (q) { g.beginPath(); g.roundRect ? g.roundRect(x, y + q[0], w * q[1], q[2], q[2] / 2) : g.rect(x, y + q[0], w * q[1], q[2]); g.fill(); }); g.restore(); }
+  async function drawThumbs() {
+    var box = $("#hct-tpl"); if (!box) return;
+    var cvs = box.querySelectorAll("canvas"); if (cvs.length < 3) return;
+    var fundo = tri("fundo"), dest = tri("destaque"), s0 = S.slots[0], s1 = S.slots[1], bu = "";
+    try { bu = T.banner.url() || ""; } catch (e) { /* sem banner */ }
+    var sig = [fundo, dest, bu, s0.on, s0.url, s1.on, s1.url, ED.ver, ED.front].join("|"); if (sig === tsig) return; tsig = sig;
+    var W = 420, H = 718, k = TW / W;
+    var ims = await Promise.all([cimg(bu), cimg(s0.on ? s0.url : ""), cimg(s1.on ? s1.url : "")]); if (sig !== tsig) return;
+    function frame(g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, TW, TH); g.fillStyle = fundo; g.fillRect(0, 0, TW, TH); g.save(); g.scale(k, k); }
+    function fade(g, h, a0, a1) { var gr = g.createLinearGradient(0, 0, 0, h), m = (fundo.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).join(","); gr.addColorStop(0, "rgba(" + m + "," + a0 + ")"); gr.addColorStop(1, "rgba(" + m + "," + a1 + ")"); g.fillStyle = gr; g.fillRect(0, 0, W, h); }
+    /* Clássico: foto no alto, esmaecendo, e o texto embaixo */
+    var g0 = cvs[0].getContext("2d"); frame(g0);
+    if (ims[0]) drawImg(g0, ims[0], { x: 0, y: 0, s: 1, r: 0, m: 0 }, 0, 0, W, 512); fade(g0, 512, 0.2, 0.95);
+    bars(g0, 28, 400, 364, [[0, 0.34, 26]], dest, 0.95); bars(g0, 28, 450, 364, [[0, 0.36, 12], [24, 0.28, 12], [48, 0.32, 12], [72, 0.24, 12]], "#fff", 0.8); bars(g0, 220, 450, 364, [[0, 0.3, 12], [24, 0.4, 12], [48, 0.26, 12], [72, 0.34, 12]], "#fff", 0.8);
+    g0.restore();
+    /* Moderno: as duas fotos (como estão na edição) à direita e o texto à esquerda */
+    var g1 = cvs[1].getContext("2d"); frame(g1);
+    var keep = S.tpl; S.tpl = "replay5";
+    try { var cv = compose(W, H, k * 1.6, mixList(), [ims[1], ims[2]], fundo); g1.drawImage(cv, 0, 0, W, H); } catch (e) { /* sem fotos ainda */ }
+    S.tpl = keep; fade(g1, H, 0.1, 0.55);
+    bars(g1, 28, 40, 364, [[0, 0.3, 14]], dest, 0.95); bars(g1, 28, 100, 364, [[0, 0.22, 34]], "#fff", 0.9);
+    bars(g1, 28, 190, 364, [[0, 0.3, 18], [44, 0.26, 18], [88, 0.32, 18], [132, 0.22, 18], [176, 0.28, 18]], "#fff", 0.85);
+    bars(g1, 28, 460, 364, [[0, 0.3, 14], [34, 0.26, 14], [68, 0.3, 14], [102, 0.2, 14], [136, 0.26, 14]], "#fff", 0.6);
+    g1.restore();
+    /* Editar: sem foto, só um ícone de ajustes */
+    var g2 = cvs[2].getContext("2d"); g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, TW, TH); g2.fillStyle = "#1b1b1f"; g2.fillRect(0, 0, TW, TH);
+    g2.strokeStyle = dest; g2.fillStyle = dest; g2.lineWidth = 5; g2.lineCap = "round";
+    [[0.3, 0.35], [0.5, 0.68], [0.7, 0.45]].forEach(function (r) { var y = TH * r[0], x0 = TW * 0.22, x1 = TW * 0.78; g2.globalAlpha = 0.5; g2.beginPath(); g2.moveTo(x0, y); g2.lineTo(x1, y); g2.stroke(); g2.globalAlpha = 1; g2.beginPath(); g2.arc(x0 + (x1 - x0) * r[1], y, 9, 0, Math.PI * 2); g2.fill(); });
+  }
   function mixUpdate() {
+    thumbs();
     var cl = cells(), bn = $(".banner-container", card);
     card.classList.toggle("hcv-mix", !!cl.length);
     if (!cl.length) { mixKey = ""; mixTok++; if (look.url) { look.url = null; T.refresh(); } return; }
@@ -309,9 +347,8 @@
   function seg(id, list) { return '<div class="hct-seg" id="' + id + '">' + list.map(function (v) { return '<button data-v="' + v[0] + '">' + v[1] + "</button>"; }).join("") + "</div>"; }
   function sub(t) { return '<div class="search-panel-label" style="margin:14px 0 10px">' + t + "</div>"; }
   first.parentNode.insertBefore(pane("modelo", "Templates do card",
-    seg("hct-tpl", VARS) +
-    '<div id="hct-rpbox">' + sub("Editor das fotos") + '<button type="button" class="hct-btn pri hct-edbtn" style="width:100%">Editor das fotos: tamanho, discos e sombra</button>' + "</div>" +
-    '<div id="hct-mixbox">' + sub("Fotos no fundo") + seg("hct-mix", MIXES.filter(function (v) { return !/^replay/.test(v[0]); })) + "</div>"), first);
+    '<div class="hct-tpls" id="hct-tpl">' + VARS.map(function (v) { return '<button type="button" class="hct-tp" data-v="' + v[0] + '"><canvas width="' + TW + '" height="' + TH + '"></canvas><b>' + v[1] + "</b></button>"; }).join("") +
+    '<button type="button" class="hct-tp" data-v="edit" title="Editar as duas fotos do Moderno"><canvas width="' + TW + '" height="' + TH + '"></canvas><b class="hct-edlab">Editar</b></button></div>'), first);
   first.parentNode.insertBefore(pane("fotos", "Fotos do card", '<div id="hct-edwrap" style="display:none"><button type="button" class="hct-btn pri hct-edbtn" style="width:100%">Editor das fotos: tamanho, discos e sombra</button></div><div id="hct-fh" class="hct-hint"></div><div id="hct-one" style="display:none"></div><div id="hct-blocks" style="display:flex;flex-direction:column;gap:18px"></div>'), $("#step-pane-galeria"));
   (function () {   // a aba Galeria não existe mais: as fotos dela passam pra aba Fotos (Clássico = 1 foto; Replay = 2)
     var g = $("#step-pane-galeria"), one = $("#hct-one"), gt = $('[data-tab="galeria"]');
@@ -332,12 +369,12 @@
     Array.prototype.forEach.call($("#hct-blocks").children, function (b, i) { b.style.display = i < (n || 1) ? "" : "none"; });
     if (n) { if (dirtySlots) { dirtySlots = false; S.slots.forEach(function (x, k) { showSlot(k); }); } } else showBanner();
     $("#hct-edwrap").style.display = isRp() ? "" : "none";
-    $("#hct-mixbox").style.display = isRp() ? "none" : ""; $("#hct-rpbox").style.display = isRp() ? "" : "none";
-    Array.prototype.forEach.call($("#hct-mix").children, function (b) { b.classList.toggle("on", b.dataset.v === S.mix); });
-    Array.prototype.forEach.call($("#hct-tpl").children, function (b) { b.classList.toggle("on", b.dataset.v === S.tpl); });
+    Array.prototype.forEach.call($("#hct-tpl").children, function (b) { b.classList.toggle("on", b.dataset.v === S.tpl); }); thumbs();
   }
-  $("#hct-tpl").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; S.tpl = b.dataset.v; S.sz = 0; S.cut = "1"; ED.ver++; apply(); };
-  $("#hct-mix").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; S.mix = b.dataset.v; apply(); };
+  $("#hct-tpl").onclick = function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.v === "edit") { if (!isRp()) { S.tpl = "replay5"; S.sz = 0; S.cut = "1"; ED.ver++; apply(); } openEd(); return; }   // Editar: abre a edição do Moderno (troca pra ele se precisar)
+    S.tpl = b.dataset.v; S.sz = 0; S.cut = "1"; ED.ver++; apply(); };
   /* ---------- fotos: dois blocos iguais (mesmo desenho da aba Fotos do Animado) ---------- */
   function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (tag === "button") e.type = "button"; return e; }
   var blocks = [0, 1, 2, 3].map(function (i) {
@@ -354,7 +391,49 @@
     };
     return { sel: sel, pos: pos, more: more, grid: grid };
   });
-  async function imgs(ai) { var c = T.cands()[ai]; if (!c) return []; if (!Array.isArray(c.images)) { try { c.images = await T.getImages(c.name); } catch (e) { c.images = []; } } return c.images; }
+  async function imgs(ai) { var c = T.cands()[ai]; if (!c) return []; if (!Array.isArray(c.images)) { try { c.images = await T.getImages(c.name); } catch (e) { c.images = []; } } if (!c.galOn && T.gallery) { var g = T.gallery(c.name); if (Array.isArray(g)) { c.galOn = 1; g.forEach(function (u) { if (u && c.images.indexOf(u) < 0) c.images.push(u); }); } }
+    covAdd(c); return c.images; }
+  /* capas dos álbuns do artista (as que a pessoa escutou), como no card animado: do histórico (Cover Art Archive), do Deezer e da busca de álbum do servidor.
+     Entram na galeria logo depois da foto principal (a 1ª continua sendo a de sempre); as que demoram chegam depois e a galeria se refaz sozinha. */
+  var ALBC = {};   // se o hc-share não estiver carregado, vale só na sessão
+  function covAdd(c) {
+    if (c.cvOn) return;
+    var U = window.HCShare && window.HCShare._u, ctx = typeof window.lmShareContext === "function" ? window.lmShareContext() : null; if (!U || !ctx) return;
+    c.cvOn = 1; c.cvList = [];
+    var AC = U.albCache || ALBC, na = U.normName(c.name), map = {}, order = [], i;
+    var tr = (ctx.tracks || []).filter(function (t) { return U.sameArtist(U.normName(t.artist), na); }).sort(function (x, y) { return y.count - x.count; });
+    function add(title, cover, count) {
+      if (!title) return; var k = U.looseTitle(title) || title, e = map[k];
+      if (!e) { e = map[k] = { key: k, title: title, cover: AC[na + "|" + k] || "", plays: 0 }; order.push(e); }
+      e.plays += count || 0; if (cover && !e.cover) e.cover = cover;
+    }
+    function push() {
+      var cov = order.filter(function (e) { return e.cover; }).sort(function (x, y) { return y.plays - x.plays; }).map(function (e) { return e.cover; });
+      var cur = Array.isArray(c.images) ? c.images : [], rest = cur.filter(function (u) { return c.cvList.indexOf(u) < 0; }), add2 = cov.filter(function (u) { return rest.indexOf(u) < 0; });
+      if (add2.join("|") === c.cvList.join("|")) return false;
+      c.cvList = add2; c.images = rest.slice(0, 1).concat(add2, rest.slice(1)); return true;
+    }
+    function redo() { if (bm()) showBanner(); else S.slots.forEach(function (x, k) { showSlot(k); }); }
+    tr.forEach(function (t) { add(t.album, U.caaUrl(t), t.count); }); push();
+    (async function () {
+      try {
+        var noAlb = tr.filter(function (t) { return !t.album; }).slice(0, 6);
+        for (i = 0; i < noAlb.length; i++) {   // faixa sem álbum no histórico: o que o Deezer disse fica guardado (não busca de novo)
+          var tk = "\u0002t|" + na + "|" + (U.looseTitle(noAlb[i].name) || noAlb[i].name), hit = AC[tk];
+          if (hit) { var pp = String(hit).split("\u0001"); add(pp[0], pp[1], noAlb[i].count); continue; }
+          var inf = await U.fetchInfo(noAlb[i], false);
+          if (inf && inf.album) { AC[tk] = inf.album + "\u0001" + (inf.cover || ""); add(inf.album, inf.cover, noAlb[i].count); }
+        }
+        var ch = push();
+        var miss = order.filter(function (e) { return !e.cover; }).slice(0, 10);
+        for (i = 0; i < miss.length; i++) {
+          var url = ""; try { var r = await fetch("/album-lookup?artist=" + U.enc(c.name) + "&album=" + U.enc(miss[i].title)), j = r.ok ? await r.json() : null; url = (j && j.cover) || ""; } catch (e) { /* segue sem capa */ }
+          if (url) { miss[i].cover = url; AC[na + "|" + miss[i].key] = url; }
+        }
+        if (push() || ch) redo();
+      } catch (e) { /* fica com o que já tem */ }
+    })();
+  }
   function bm() { return !nSlots(); }   // Clássico com 1 foto: o bloco 01 mexe no banner de verdade
   async function showBanner() {
     var b = blocks[0], all = T.cands(), ai = T.artistIndex(), c = all[ai];
@@ -507,7 +586,7 @@
   function cimg(u) { if (!u) return Promise.resolve(null); return ICACHE[u] || (ICACHE[u] = loadImg(u).then(function (im) { if (!im) delete ICACHE[u]; return im; })); }
   function jclone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
   var EDTXT = "Editor das fotos: tamanho, discos e sombra";
-  function flash(t) { var bs = document.querySelectorAll(".hct-edbtn"); Array.prototype.forEach.call(bs, function (b) { b.textContent = t; }); setTimeout(function () { Array.prototype.forEach.call(bs, function (b) { b.textContent = EDTXT; }); }, 2600); }
+  function flash(t) { var bs = document.querySelectorAll(".hct-edbtn,.hct-edlab"); Array.prototype.forEach.call(bs, function (b) { b.textContent = t; }); setTimeout(function () { Array.prototype.forEach.call(bs, function (b) { b.textContent = b.classList.contains("hct-edlab") ? "Editar" : EDTXT; }); }, 2600); }
   Array.prototype.forEach.call(document.querySelectorAll(".hct-edbtn"), function (b) { b.textContent = EDTXT; });
   function openEd() {
     if (EP || PP || !isRp()) return;

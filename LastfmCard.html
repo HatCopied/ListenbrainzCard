@@ -2020,9 +2020,9 @@
   <!-- SCRIPT ÚNICO: busca no Last.fm com base no usuário digitado no painel lateral -->
   <script src="/vendor/hc-keep.js?v=1"></script>
   <script src="/vendor/hc-import.js?v=168"></script>
-  <script src="/vendor/hc-share.js?v=193"></script>
+  <script src="/vendor/hc-share.js?v=194"></script>
   <script src="/vendor/hc-mp4.js?v=193"></script>
-  <script src="/vendor/hc-anim.js?v=216"></script>
+  <script src="/vendor/hc-anim.js?v=217"></script>
   <script>
     (function () {
       // A API key do Last.fm é a do PRÓPRIO usuário que estiver usando o
@@ -4473,6 +4473,7 @@
           artist.images = all;
           renderPhotoGrid();
         },
+        gallery: function (name) { return getPersistentArtistGallery(name); },   // fotos do "Buscar mais" já guardadas (o animado já soma elas sozinho)
         artistIndex: function () { return bannerArtistIndex; },   // Clássico (1 foto): o bloco 01 da aba Fotos escolhe o artista e a foto do banner
         photoIndex: function () { return bannerPhotoIndex; },
         selectArtist: function (i) { selectArtist(i); },
@@ -5103,7 +5104,7 @@
         }
       }).observe(document.body, { attributes: true, attributeFilter: ["class"] });    })();
   </script>
-  <script src="/vendor/hc-tpl.js?v=29"></script>
+  <script src="/vendor/hc-tpl.js?v=33"></script>
   <script src="/vendor/hc-mobile.js?v=199"></script>
 </body>
 </html>

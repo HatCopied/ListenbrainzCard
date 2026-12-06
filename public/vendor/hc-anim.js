@@ -418,6 +418,7 @@ function trEngine(ac, master, nodes, k, tune, roll) {
   function init() {
     U = root.HCShare && root.HCShare._u;
     if (!U) return false;
+    if (U.albCache) albCache = U.albCache;   // a mesma cache de capas do card (guardada no navegador)
     el = U.el; IC = U.IC; clamp = U.clamp; lerp = U.lerp; easeOut = U.easeOut; tkey = U.tkey; enc = U.enc; MONO = U.MONO; SANS = U.SANS; setLS = U.setLS; rrect = U.rrect;
     return true;
   }

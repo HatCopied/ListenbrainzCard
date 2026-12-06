@@ -1641,7 +1641,15 @@
 
   root.HCShare = { open: open, close: close, isOpen: function () { return !!S; }, busy: function () { return !!(S && S.running); } };
   // Peças que o modo "Card animado" (hc-anim.js) reaproveita: mesmo visual dos botões, mesma gravação, mesma busca de trecho.
+  /* capas de álbum já achadas (artista|álbum -> endereço): uma só pro card e pro animado, guardada no navegador pra não buscar de novo ao recarregar */
+  var ALBC = (function () {
+    var o = {}, tm = 0, KEY = "hc-albcov-v1";
+    try { o = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { o = {}; }
+    function save() { try { var ks = Object.keys(o); if (ks.length > 800) ks.slice(0, ks.length - 800).forEach(function (k) { delete o[k]; }); localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* sem espaço: segue só na sessão */ } }
+    return typeof Proxy === "function" ? new Proxy(o, { set: function (t, k, v) { delete t[k]; t[k] = v; clearTimeout(tm); tm = setTimeout(save, 800); return true; } }) : o;
+  })();
   root.HCShare._u = {
+    albCache: ALBC,
     el: el, IC: IC, railBtn: railBtn, pickMime: pickMime, saveBlob: saveBlob, fixVideo: fixVideo, fetchInfo: fetchInfo, getArrayBuffer: getArrayBuffer, loadImg: loadImg, mk: mk,
     ensureStyle: function () { if (!document.getElementById(STYLE_ID)) { var st = el("style", { id: STYLE_ID }); st.textContent = STYLE; document.head.appendChild(st); } },
     clamp: clamp, lerp: lerp, easeOut: easeOut, norm: norm, slug: slug, tkey: tkey, normName: normName, looseTitle: looseTitle, sameArtist: sameArtist,
